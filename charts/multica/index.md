@@ -45,16 +45,14 @@ Leave `frontend.config.publicApiUrl` and `frontend.config.publicWsUrl` empty for
 helm repo add icoretech https://icoretech.github.io/helm
 helm repo update
 helm upgrade --install multica icoretech/multica \
-  -n multica --create-namespace \
-  --set backend.config.jwtSecret="replace-with-a-strong-secret-at-least-32-characters"
+  -n multica --create-namespace
 ```
 
 OCI:
 
 ```bash
 helm upgrade --install multica oci://ghcr.io/icoretech/charts/multica \
-  -n multica --create-namespace \
-  --set backend.config.jwtSecret="replace-with-a-strong-secret-at-least-32-characters"
+  -n multica --create-namespace
 ```
 
 ## Production Shape
@@ -163,12 +161,18 @@ The chart mounts the certificates read-only at `/etc/multica/ca-certs` and sets 
 
 For gateways that support it, `backend.llm.disableThinking=true` sends `chat_template_kwargs: {"enable_thinking": false}` on every assist request. Leave it `false` for standard OpenAI endpoints, which can reject this non-standard field.
 
-GitHub App integration needs the app slug and webhook secret. Optionally set `backend.github.appId` with `backend.github.appPrivateKeyRef` so Multica can enrich the connected account name immediately after install. Store secrets in an existing Kubernetes Secret:
+### GitHub App
+
+Webhook-only installations need just `backend.github.webhookSecretRef`. New connections in Settings → Code → GitHub require all six credentials below. In the GitHub App settings enable **Request user authorization (OAuth) during installation** and set the first callback URL to `https://<api-host>/api/github/setup`. The OAuth client ID and secret are distinct from the App ID and private key:
 
 ```yaml
 backend:
   github:
     appSlug: multica-example
+    clientId: your-github-app-client-id
+    clientSecretRef:
+      name: multica-github
+      key: GITHUB_APP_CLIENT_SECRET
     webhookSecretRef:
       name: multica-github
       key: GITHUB_WEBHOOK_SECRET
@@ -223,6 +227,27 @@ usageRollups:
 Redis-backed features — realtime fanout, channel WebSocket leases, rate limits, and token caches — share the single `realtime.redisUrl` (`REDIS_URL`) connection. For native Redis Cluster or ElastiCache Serverless endpoints, set `realtime.redisClusterMode=true` with a database-0 URL; cluster mode permits only `realtime.relay.mode=sharded` (or an empty value for the upstream default). Standalone Redis also supports `legacy` and `dual`. `stream` is not a supported mode.
 
 For upgrades, `migrations.preUpgradeJob.enabled` runs the backend image as a Helm `pre-upgrade` hook before the Deployment rolls. It first runs `./migrate up`; if Multica refuses to drop legacy daily rollups because `task_usage_hourly` has not been seeded yet, the hook runs `./backfill_task_usage_hourly` and retries `./migrate up`. This matches the upstream `v0.3.5` self-host upgrade order while keeping the regular backend entrypoint unchanged.
+
+### Upgrading to chart 0.15.0 (Multica v0.14.3)
+
+- Preserve your existing JWT signing key on upgrade. When neither `backend.config.jwtSecretRef` nor `jwtSecret` is supplied, Helm generates a release Secret and reuses it on subsequent upgrades. For GitOps/offline renders or credentials that must survive uninstall, use a separately managed `jwtSecretRef`: offline renderers cannot look up a live key. The old `change-me-in-production` placeholder cannot start the production backend. Only `development`, `dev`, `local` and `test` allow development fallbacks.
+- If `backend.config.cloud.url` is set, supply the matching Cloud bearer token via `backend.config.cloud.serviceTokenRef` or the existing `MULTICA_CLOUD_SERVICE_TOKEN` environment source. Self-hosted installations without managed Cloud need neither.
+- Auth endpoints use a bounded in-memory limiter without Redis, and fail closed if configured Redis is unreachable. WeCom multi-replica delivery needs Redis and sharded or dual relay mode.
+- Other upstream options are available through `backend.extraEnv`: `MULTICA_DATA_KEY_KMS_KEY_ID` enables KMS-backed agent secret encryption (grant the backend workload identity access to the key); `ACCESS_ALLOWED_EMAILS` restricts **existing accounts and tokens** as well as new users, unlike signup allowlists. `WORKSPACE_CREATION_ALLOWED_EMAILS` limits who may create workspaces. Use `frontend.extraEnv` for the optional runtime `GOOGLE_ANALYTICS_ID`.
+
+### Live document co-editing
+
+Co-editing is optional. When disabled, documents still save via the backend API. Create a release-namespace Secret containing a stable random key (`openssl rand -hex 32`), then enable both ends together:
+
+```yaml
+collab:
+  enabled: true
+  secretRef:
+    name: multica-collab-auth
+    key: COLLAB_SECRET
+```
+
+Open documents live in memory, so the chart runs **one** collab replica with `Recreate` upgrades. Route the exact `/collab` WebSocket path to the public **backend** if you manage routing yourself; chart-managed backend routes do this automatically. Keep the collaboration server (8095) and backend callback listener (8096) internal; never publish them through your proxy. Shared clusters should restrict these ports with network policies. To also enable live issue descriptions, set `FF_ISSUE_DESCRIPTION_LIVE=true` in `backend.extraEnv`.
 
 ### Upgrading to chart 0.6.2
 
@@ -280,6 +305,8 @@ Daemon-only environment variables don't belong in this server-layer chart. Keep 
 | backend.config.appEnv | string | `"production"` | Runtime environment. Keep `production` on public deployments. |
 | backend.config.appUrl | string | `""` | User-reachable web URL used by CLI sign-in and account links. Empty defaults to frontendOrigin. |
 | backend.config.authTokenTtl | string | `""` | Optional AUTH_TOKEN_TTL override. Empty uses Multica's default auth token lifetime. |
+| backend.config.cloud.serviceTokenRef.key | string | `""` | Secret key for the Cloud service token. |
+| backend.config.cloud.serviceTokenRef.name | string | `""` | Existing Secret containing the bearer token required by managed Cloud when cloud.url is set. |
 | backend.config.cloud.url | string | `""` | Public Multica Cloud URL used for cloud-linked flows. Empty disables the cloud link. |
 | backend.config.cookieDomain | string | `""` | Optional cookie Domain attribute. Leave empty for single-host deployments. |
 | backend.config.corsAllowedOrigins | string | `""` | Additional CORS origins, comma-separated. |
@@ -291,7 +318,7 @@ Daemon-only environment variables don't belong in this server-layer chart. Keep 
 | backend.config.disableWorkspaceCreation | bool | `false` | Disable workspace creation globally. Bootstrap the shared workspace with this false, then set true so users can only join by invitation. |
 | backend.config.doNotTrack | string | `""` | Disable first-party anonymous self-host telemetry. The backend sends one deployment-level snapshot per UTC day to `https://telemetry.multica.ai`; set to `"1"` or `"true"` to opt out, or leave empty for Multica's default-on behavior. Separate from backend.config.analyticsDisabled (PostHog product analytics). |
 | backend.config.frontendOrigin | string | `"http://localhost:3000"` | Public frontend origin. Required for production links, cookies, CORS, and WebSocket origin checks. |
-| backend.config.jwtSecret | string | `"change-me-in-production"` | JWT signing secret. Replace in production or use jwtSecretRef. |
+| backend.config.jwtSecret | string | `""` | JWT signing secret. When empty and jwtSecretRef is unset, generate a release Secret and reuse it on Helm upgrades. |
 | backend.config.jwtSecretRef.key | string | `""` | Secret key for JWT_SECRET. |
 | backend.config.jwtSecretRef.name | string | `""` | Existing secret containing JWT_SECRET. |
 | backend.config.maintenancePort | string | `""` | Optional container-loopback maintenance API port, e.g. `6061`. Empty disables it. The listener always binds 127.0.0.1 and exposes `/maintenance/*` with no application authentication for the packaged `/app/maintenance` CLI (run via `kubectl exec`). Never publish it through a Service, Ingress, HTTPRoute, or host port. |
@@ -336,11 +363,14 @@ Daemon-only environment variables don't belong in this server-layer chart. Keep 
 | backend.featureFlags.existingConfigMap.name | string | `""` | Existing ConfigMap containing the feature flag YAML file. |
 | backend.featureFlags.mountPath | string | `"/etc/multica/feature-flags.yaml"` | Absolute file path mounted into the backend container and exported as MULTICA_FEATURE_FLAGS_FILE. |
 | backend.featureFlags.rules | object | `{}` | Inline Multica feature flag rules rendered to a ConfigMap and loaded from MULTICA_FEATURE_FLAGS_FILE. Leave empty to use upstream defaults plus any FF_* env overrides. |
-| backend.github.appId | string | `""` | Optional GitHub App ID used to enrich connected account names after install. |
+| backend.github.appId | string | `""` | GitHub App ID. Required with the private key for new connections. |
 | backend.github.appPrivateKey | string | `""` | Optional GitHub App private key PEM. Prefer appPrivateKeyRef for production deployments. |
 | backend.github.appPrivateKeyRef.key | string | `""` | Secret key for GITHUB_APP_PRIVATE_KEY. |
 | backend.github.appPrivateKeyRef.name | string | `""` | Existing secret containing GITHUB_APP_PRIVATE_KEY. |
 | backend.github.appSlug | string | `""` | GitHub App slug. |
+| backend.github.clientId | string | `""` | GitHub App OAuth client ID for new connections (not the App ID). |
+| backend.github.clientSecretRef.key | string | `""` | Secret key for the GitHub App OAuth client secret. |
+| backend.github.clientSecretRef.name | string | `""` | Existing Secret containing the GitHub App OAuth client secret. |
 | backend.github.webhookSecret | string | `""` | GitHub App webhook secret. Prefer webhookSecretRef for production deployments. |
 | backend.github.webhookSecretRef.key | string | `""` | Secret key for GITHUB_WEBHOOK_SECRET. |
 | backend.github.webhookSecretRef.name | string | `""` | Existing secret containing GITHUB_WEBHOOK_SECRET. |
@@ -417,6 +447,14 @@ Daemon-only environment variables don't belong in this server-layer chart. Keep 
 | channelLeases.pollInterval | string | `""` | Lease polling interval. |
 | channelLeases.renewInterval | string | `""` | Lease renewal interval. |
 | channelLeases.ttl | string | `""` | Lease TTL. |
+| collab.cdnDomain | string | `""` | CDN hostname override. Otherwise derive from the backend storage configuration. |
+| collab.enabled | bool | `false` | Deploy a single live document co-editing server. Requires secretRef. Disabled leaves ordinary API saves unchanged. |
+| collab.image.pullPolicy | string | `"IfNotPresent"` | Collaboration server image pull policy. |
+| collab.image.repository | string | `"ghcr.io/multica-ai/multica-collab"` | Collaboration server image repository. |
+| collab.image.tag | string | `""` | Image tag override; defaults to the chart appVersion. |
+| collab.resources | object | `{}` | Resource requests and limits for the collaboration server. |
+| collab.secretRef.key | string | `""` | Key containing a stable, long random secret. |
+| collab.secretRef.name | string | `""` | Existing Secret shared by the backend and collaboration server. |
 | database.external.enabled | bool | `false` | Enable external PostgreSQL mode. When enabled, set postgres.enabled=false. |
 | database.external.host | string | `""` | External PostgreSQL host. Required for waitForReady when using urlFrom; optional with url because the chart can derive the host from the URL. |
 | database.external.name | string | `"multica"` | External PostgreSQL database name. |
