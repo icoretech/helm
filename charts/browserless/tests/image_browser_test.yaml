@@ -31,3 +31,21 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].image
           value: registry.example.com/custom/browserless:v1.0.0
+
+  - it: resolves the edge image preset
+    set:
+      image.browser: edge
+      image.tag: custom-tag
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/browserless/edge:custom-tag
+
+  - it: resolves the webkit image preset
+    set:
+      image.browser: webkit
+      image.tag: custom-tag
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/browserless/webkit:custom-tag

@@ -10,7 +10,7 @@
       "properties": {
         "browser": {
           "type": "string",
-          "enum": ["chromium", "chrome", "firefox", "multi"]
+          "enum": ["chromium", "chrome", "edge", "firefox", "webkit", "multi"]
         },
         "repository": { "type": "string" },
         "pullPolicy": {
@@ -49,6 +49,13 @@
         "host": { "type": "string", "minLength": 1 },
         "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
         "token": { "type": ["string", "null"] },
+        "tokenHeader": {
+          "type": "string",
+          "pattern": "^([Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|[Xx]-[!#$%&'*+.^_`|~0-9a-zA-Z-]+)?$",
+          "not": { "pattern": "^[Xx]-([Ff][Oo][Rr][Ww][Aa][Rr][Dd][Ee][Dd]-|[Rr][Ee][Aa][Ll]-[Ii][Pp]$)" }
+        },
+        "chromeSandbox": { "type": ["boolean", "null"] },
+        "cdpMaxInboundPayload": { "type": ["integer", "null"], "minimum": 1, "maximum": 2147483647 },
         "strictTokenUse": { "type": ["boolean", "null"] },
         "tokenSecretRef": {
           "type": ["object", "null"],

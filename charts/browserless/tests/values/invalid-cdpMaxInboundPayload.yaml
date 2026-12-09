@@ -1,0 +1,2 @@
+config:
+  cdpMaxInboundPayload: 2147483648

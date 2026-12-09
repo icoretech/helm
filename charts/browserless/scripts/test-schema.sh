@@ -34,6 +34,8 @@ expect_invalid() {
 echo "==> Invalid fixtures must fail"
 for f in \
   tests/values/invalid-no-token.yaml \
+  tests/values/invalid-tokenHeader.yaml \
+  tests/values/invalid-cdpMaxInboundPayload.yaml \
   tests/values/invalid-browser.yaml \
   tests/values/invalid-cpu-ema-alpha.yaml \
   tests/values/invalid-machine-stats-source.yaml \

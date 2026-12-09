@@ -20,6 +20,16 @@ tests:
           path: spec.template.spec.containers[0].env[?(@.name=="SCRATCH_DIR")].value
           value: /scratch/browserless
 
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="TOKEN_HEADER")].value
+          value: "X-Browserless-Token"
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="CHROME_SANDBOX")].value
+          value: "false"
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="CDP_MAX_INBOUND_PAYLOAD")].value
+          value: "2147483647"
+
   - it: renders explicit false and suppresses conflicting extra env values
     set:
       config.strictTokenUse: false

@@ -5,7 +5,7 @@ replicaCount: 1
 
 image:
   # -- Browser preset used when image.repository is empty.
-  # -- Supported presets: chromium, chrome, firefox, multi.
+  # -- Supported presets: chromium, chrome, edge (amd64 only), firefox, webkit, multi.
   browser: chromium
 
   # -- Image repository override. When empty, defaults to ghcr.io/browserless/<browser>.
@@ -59,6 +59,15 @@ config:
 
   # -- (bool) Require TOKEN on all routes, including routes that normally opt out of authentication. Static files remain public. Null preserves the upstream default (false).
   strictTokenUse: null
+
+  # -- Header used for the Browserless token. Empty uses Authorization. A dedicated X- header carries the raw token.
+  tokenHeader: ""
+
+  # -- (bool) Enable Chromium's sandbox. Requires a runtime that supports sandboxed Chromium; does not change pod privileges.
+  chromeSandbox: null
+
+  # -- (int) Inbound CDP WebSocket message limit in bytes (1–2147483647). Null preserves transport defaults.
+  cdpMaxInboundPayload: null
 
   # -- Debug selector (e.g. "-*" to reduce logs).
   debug: "-*"

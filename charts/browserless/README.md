@@ -6,7 +6,7 @@ Deploy [Browserless](https://www.browserless.io/) on Kubernetes with Browserless
 
 - Browserless v2-focused defaults (`CONCURRENT`, `QUEUED`, `TIMEOUT`, etc.)
 - Token authentication required (`config.token`, `config.tokenSecretRef`, or `extraEnv` with `TOKEN`)
-- Multi-browser image presets via `image.browser` (`chromium`, `chrome`, `firefox`, `multi`)
+- Multi-browser image presets via `image.browser` (`chromium`, `chrome`, `edge` (amd64 only), `firefox`, `webkit`, `multi`)
 - Optional image repository override for custom/private registries
 - Configurable readiness/liveness probes, HPA, service type, and scheduling knobs
 
@@ -66,6 +66,10 @@ config:
 ```
 
 The default readiness probe and Helm test already use the authenticated `/pressure` endpoint and work with strict mode. Custom probes, management clients, and direct page WebSocket clients must also supply a valid token. Strict mode requires a token at application startup; the chart's existing token validation remains in effect.
+
+Behind a proxy that uses `Authorization` itself, set `config.tokenHeader: X-Browserless-Token`. Send the raw token in that header. Browserless also accepts `?token=` when the header is absent, so the existing readiness probe and Helm test still work. Forwarded-address headers are not valid token headers.
+
+`config.cdpMaxInboundPayload` limits inbound CDP messages in bytes, independently of HTTP request limits. `config.chromeSandbox` enables Chromium sandboxing only on compatible runtimes; the chart does not grant capabilities or change your security context. When scheduling Edge in a mixed cluster, set `nodeSelector.kubernetes.io/arch` to `amd64`.
 
 ## Session Scratch Storage
 
@@ -140,9 +144,11 @@ spec:
 | autoscaling.minReplicas | int | `1` | Minimum replicas. |
 | autoscaling.targetCPUUtilizationPercentage | int | `80` | Target CPU utilization percentage. |
 | autoscaling.targetMemoryUtilizationPercentage | string | `nil` | Target memory utilization percentage. |
-| config | object | `{"allowFileProtocol":null,"allowGet":null,"concurrent":4,"corsAllowMethods":null,"corsAllowOrigin":null,"corsMaxAge":null,"cpuEmaAlpha":null,"cpuOverloadHysteresis":null,"cpuSampleIntervalMs":null,"dataDir":null,"debug":"-*","downloadDir":null,"enableCors":null,"errorAlertUrl":null,"external":null,"host":"0.0.0.0","machineStatsSource":null,"maxCpuPercent":null,"maxMemoryPercent":null,"metricsJsonPath":null,"port":3000,"queued":10,"scratchDir":null,"strictTokenUse":null,"timeout":600000,"token":"change-me","tokenSecretRef":null}` | Browserless configuration mapped to environment variables. |
+| config | object | `{"allowFileProtocol":null,"allowGet":null,"cdpMaxInboundPayload":null,"chromeSandbox":null,"concurrent":4,"corsAllowMethods":null,"corsAllowOrigin":null,"corsMaxAge":null,"cpuEmaAlpha":null,"cpuOverloadHysteresis":null,"cpuSampleIntervalMs":null,"dataDir":null,"debug":"-*","downloadDir":null,"enableCors":null,"errorAlertUrl":null,"external":null,"host":"0.0.0.0","machineStatsSource":null,"maxCpuPercent":null,"maxMemoryPercent":null,"metricsJsonPath":null,"port":3000,"queued":10,"scratchDir":null,"strictTokenUse":null,"timeout":600000,"token":"change-me","tokenHeader":"","tokenSecretRef":null}` | Browserless configuration mapped to environment variables. |
 | config.allowFileProtocol | string | `nil` | Allow file:// protocol. |
 | config.allowGet | string | `nil` | Allow GET requests. |
+| config.cdpMaxInboundPayload | int | `nil` | Inbound CDP WebSocket message limit in bytes (1–2147483647). Null preserves transport defaults. |
+| config.chromeSandbox | bool | `nil` | Enable Chromium's sandbox. Requires a runtime that supports sandboxed Chromium; does not change pod privileges. |
 | config.concurrent | int | `4` | Max concurrent sessions. |
 | config.corsAllowMethods | string | `nil` | CORS allowed methods. |
 | config.corsAllowOrigin | string | `nil` | CORS allowed origins. |
@@ -167,11 +173,12 @@ spec:
 | config.strictTokenUse | bool | `nil` | Require TOKEN on all routes, including routes that normally opt out of authentication. Static files remain public. Null preserves the upstream default (false). |
 | config.timeout | int | `600000` | Max session timeout in milliseconds. |
 | config.token | string | `"change-me"` | Change this in production. |
+| config.tokenHeader | string | `""` | Header used for the Browserless token. Empty uses Authorization. A dedicated X- header carries the raw token. |
 | config.tokenSecretRef | string | `nil` | key: token |
 | envFrom | list | `[]` | Extra envFrom entries. |
 | extraEnv | list | `[]` | Additional environment variables. |
 | fullnameOverride | string | `""` | Override fully-qualified release name. |
-| image.browser | string | `"chromium"` | Supported presets: chromium, chrome, firefox, multi. |
+| image.browser | string | `"chromium"` | Supported presets: chromium, chrome, edge (amd64 only), firefox, webkit, multi. |
 | image.pullPolicy | string | `"IfNotPresent"` | Image pull policy. |
 | image.repository | string | `""` | Image repository override. When empty, defaults to ghcr.io/browserless/<browser>. |
 | image.tag | string | `""` | Image tag override. Defaults to Chart appVersion. |

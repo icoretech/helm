@@ -79,6 +79,21 @@ spec:
               value: {{ printf "%v" (index $config "token") | quote }}
             {{- $_ := set $configEnv "TOKEN" true }}
             {{- end }}
+            {{- with $config.tokenHeader }}
+            - name: TOKEN_HEADER
+              value: {{ . | quote }}
+            {{- $_ := set $configEnv "TOKEN_HEADER" true }}
+            {{- end }}
+            {{- if ne $config.chromeSandbox nil }}
+            - name: CHROME_SANDBOX
+              value: {{ $config.chromeSandbox | quote }}
+            {{- $_ := set $configEnv "CHROME_SANDBOX" true }}
+            {{- end }}
+            {{- if ne $config.cdpMaxInboundPayload nil }}
+            - name: CDP_MAX_INBOUND_PAYLOAD
+              value: {{ $config.cdpMaxInboundPayload | int64 | quote }}
+            {{- $_ := set $configEnv "CDP_MAX_INBOUND_PAYLOAD" true }}
+            {{- end }}
             {{- if and (hasKey $config "strictTokenUse") (ne (index $config "strictTokenUse") nil) }}
             - name: STRICT_TOKEN_USE
               value: {{ printf "%v" (index $config "strictTokenUse") | quote }}
