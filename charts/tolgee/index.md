@@ -149,6 +149,24 @@ Use the built-in `*Ref` fields when you want chart-managed env wiring without st
 - `tolgee.fileStorage.s3.secretKeyRef`
 - `tolgee.fileStorage.azure.connectionStringRef`
 
+## Passkeys and sensitive operations
+
+[Tolgee v3.255.0](https://github.com/tolgee/tolgee-platform/releases/tag/v3.255.0) derives the passkey relying-party ID and origin from `tolgee.frontEndUrl`, **not** from request headers or `tolgee.backEndUrl`. Use the stable browser-facing URL and enable native authentication:
+
+```yaml
+tolgee:
+  frontEndUrl: https://tolgee.example.com
+  authentication:
+    enabled: true
+    nativeEnabled: true
+```
+
+IP literals are not accepted; `http://localhost` is supported for development. Leaving the URL unset disables passkeys, not Tolgee. Changing the domain after enrollment prevents use of the old domain's passkeys.
+
+If you route by path, forward `/api/public/passkey/*` and `/v2/user/passkeys` (including its subpaths) to Tolgee. An existing `/` prefix route covers both. Challenges and credentials use the application's PostgreSQL database; no additional service is needed.
+
+Tolgee now remembers elevated authentication for sensitive operations for eight hours rather than one. To retain the earlier one-hour window, set `tolgee.authentication.jwtSuperExpiration: 3600000` (milliseconds). This is separate from the ordinary login and OAuth token lifetimes.
+
 ## OAuth 2.1 and Reverse Proxies
 
 Tolgee's OAuth 2.1 authorization server supports the browser extension, CLI, and MCP. Set `tolgee.backEndUrl` to the public backend origin behind a reverse proxy. OAuth uses this URL as its issuer, falling back to `tolgee.frontEndUrl`; registering an OAuth client requires one of these URLs. Use an origin such as `https://tolgee.example.com`, without a path, query, or fragment. Do not set `server.forward-headers-strategy`; Tolgee uses the explicit backend URL instead.
@@ -181,6 +199,10 @@ tolgee:
 ```
 
 Ingress or gateway routing must forward `/oauth2/*`, `/.well-known/*`, and `/mcp/*` to Tolgee when using these clients, in addition to the UI and `/v2/*` APIs. A single `/` prefix route covers these paths. Ensure any external authentication proxy permits OAuth discovery and token requests to reach Tolgee's own authentication layer.
+
+## Project content delivery storage
+
+Tolgee blocks private addresses for project-configured S3 and Azure content delivery endpoints by default. This is separate from `tolgee.fileStorage`, which stores application files. A trusted single-tenant installation using an internal content store such as MinIO can opt in with `tolgee.contentDelivery.storage.allowLocalAddresses=true`. This removes SSRF protection for those endpoints: anyone who can manage project content storage could reach internal services. Leave it unset or `false` on public or multi-tenant installations.
 
 ## Azure Blob Storage
 
@@ -358,6 +380,10 @@ spec:
           key: jwtSecret
 ```
 
+## Anthropic provider configuration
+
+For an existing Anthropic provider, set `tolgee.llm.providers.0.thinking` in `tolgee.config` (replace `0` with the provider index). Tolgee defaults to `disabled`; an empty string lets the model use its own default. Use a thinking mode supported by your model. No new Secret or chart-specific provider list is required.
+
 ## Configuration reference
 
 ## Values
@@ -505,6 +531,7 @@ spec:
 | tolgee.authentication.jwtSecret | string | `"replace-with-a-strong-secret-at-least-32-characters"` | tolgee.authentication.jwt-secret |
 | tolgee.authentication.jwtSecretRef.key | string | `""` | Secret key for jwt secret. |
 | tolgee.authentication.jwtSecretRef.name | string | `""` | Existing secret containing tolgee.authentication.jwt-secret. |
+| tolgee.authentication.jwtSuperExpiration | int | `nil` | Lifetime of elevated authentication for sensitive operations, in milliseconds. Null uses the application default (8 hours). |
 | tolgee.authentication.nativeEnabled | string | `nil` | tolgee.authentication.native-enabled |
 | tolgee.authentication.needsEmailVerification | string | `nil` | tolgee.authentication.needs-email-verification |
 | tolgee.authentication.registrationsAllowed | string | `nil` | tolgee.authentication.registrations-allowed |
@@ -514,6 +541,7 @@ spec:
 | tolgee.cache.enabled | string | `nil` | tolgee.cache.enabled |
 | tolgee.cache.useRedis | string | `nil` | tolgee.cache.use-redis |
 | tolgee.config | object | `{}` | Example: tolgee.authentication.google.client-id |
+| tolgee.contentDelivery.storage.allowLocalAddresses | bool | `nil` | Allow project content delivery to target private S3 or Azure endpoints. Null keeps upstream SSRF protection enabled. |
 | tolgee.envFrom | list | `[]` | Additional envFrom refs. |
 | tolgee.extraEnv | list | `[]` | Additional env vars. |
 | tolgee.fileStorage.azure.connectionString | string | `""` | Azure Storage connection string. Prefer connectionStringRef for credentials. |
@@ -533,7 +561,7 @@ spec:
 | tolgee.fileStorage.s3.secretKeyRef.key | string | `""` | Secret key for S3 secret key. |
 | tolgee.fileStorage.s3.secretKeyRef.name | string | `""` | Existing secret containing tolgee.file-storage.s3.secret-key. |
 | tolgee.fileStorage.s3.signingRegion | string | `""` | tolgee.file-storage.s3.signing-region |
-| tolgee.frontEndUrl | string | `""` | Public frontend URL (recommended for secure link generation). |
+| tolgee.frontEndUrl | string | `""` | Public frontend URL for generated links and passkeys. Passkeys require an HTTPS domain (or http://localhost for development). |
 | tolgee.oauth2.accessTokenValidityMinutes | int | `nil` | OAuth access token lifetime in minutes. Null preserves the application default. |
 | tolgee.oauth2.authorizationCodeValiditySeconds | int | `nil` | Authorization code lifetime in seconds. Null preserves the application default. |
 | tolgee.oauth2.browserExtensionEnabled | bool | `nil` | Enable browser extension OAuth login. Null preserves the application default (disabled). |
