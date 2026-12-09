@@ -3826,6 +3826,41 @@ entries:
         url: https://icoretech.github.io/helm/pgp-public-key.asc
     apiVersion: v2
     appVersion: v2.65.2
+    created: "2026-12-09T15:32:43.985185646Z"
+    description: Browserless v2 browser automation service for Kubernetes
+    digest: dcc86e1bc60afc674b02a951ac584045853e781449a91364b4448d284088494d
+    home: https://github.com/icoretech/helm
+    icon: https://icoretech.github.io/helm/charts/browserless/logo.svg
+    keywords:
+    - browserless
+    - chromium
+    - chrome
+    - firefox
+    - playwright
+    - puppeteer
+    kubeVersion: '>= 1.24.0-0'
+    maintainers:
+    - email: claudio@icorete.ch
+      name: masterkain
+      url: https://github.com/masterkain
+    name: browserless
+    sources:
+    - https://github.com/icoretech/helm/tree/main/charts/browserless
+    - https://github.com/browserless/browserless
+    type: application
+    urls:
+    - https://github.com/icoretech/helm/releases/download/browserless-0.27.0/browserless-0.27.0.tgz
+    version: 0.27.0
+  - annotations:
+      artifacthub.io/images: |
+        - name: browserless-chromium
+          image: ghcr.io/browserless/chromium:v2.65.2
+      artifacthub.io/license: MIT
+      artifacthub.io/signKey: |
+        fingerprint: D089525241C856C7D4A34A41DB4CF65A75647D87
+        url: https://icoretech.github.io/helm/pgp-public-key.asc
+    apiVersion: v2
+    appVersion: v2.65.2
     created: "2026-12-09T15:25:16.319984032Z"
     description: Browserless v2 browser automation service for Kubernetes
     digest: 96717c4fbae9323431701f68dfe0581aa8cb91785aa4c549cf43f5bf5a7c5d93
@@ -7051,6 +7086,51 @@ entries:
     - https://github.com/icoretech/helm/releases/download/codex-lb-0.1.0/codex-lb-0.1.0.tgz
     version: 0.1.0
   codex-pooler:
+  - annotations:
+      artifacthub.io/category: ai-machine-learning
+      artifacthub.io/images: |
+        - name: codex-pooler
+          image: ghcr.io/icoretech/codex-pooler:0.17.9
+      artifacthub.io/license: Elastic-2.0
+      artifacthub.io/links: |
+        - name: Website
+          url: https://www.codex-pooler.com
+        - name: Documentation
+          url: https://www.codex-pooler.com/docs/
+        - name: X
+          url: https://x.com/icoretech_inc
+        - name: Reddit
+          url: https://reddit.com/r/CodexPooler
+      artifacthub.io/signKey: |
+        fingerprint: D089525241C856C7D4A34A41DB4CF65A75647D87
+        url: https://icoretech.github.io/helm/pgp-public-key.asc
+    apiVersion: v2
+    appVersion: 0.17.9
+    created: "2026-12-09T15:32:44.283052319Z"
+    description: Self-hosted gateway for sharing Codex account capacity across trusted
+      agents and tools
+    digest: 113c2e9dab33192c567d8b09b2e5c60781e230203e58d69b8a5b549d3cf509ea
+    home: https://www.codex-pooler.com
+    icon: https://icoretech.github.io/helm/charts/codex-pooler/logo.png
+    keywords:
+    - codex
+    - openai
+    - gateway
+    - pooler
+    - ai
+    kubeVersion: '>= 1.24.0-0'
+    maintainers:
+    - email: claudio@icorete.ch
+      name: masterkain
+      url: https://github.com/masterkain
+    name: codex-pooler
+    sources:
+    - https://github.com/icoretech/codex-pooler
+    - https://github.com/icoretech/helm/tree/main/charts/codex-pooler
+    type: application
+    urls:
+    - https://github.com/icoretech/helm/releases/download/codex-pooler-0.18.9/codex-pooler-0.18.9.tgz
+    version: 0.18.9
   - annotations:
       artifacthub.io/category: ai-machine-learning
       artifacthub.io/images: |
@@ -15402,6 +15482,53 @@ entries:
     - https://github.com/icoretech/helm/releases/download/metamcp-0.1.0/metamcp-0.1.0.tgz
     version: 0.1.0
   multica:
+  - annotations:
+      artifacthub.io/images: |
+        - name: multica-backend
+          image: ghcr.io/multica-ai/multica-backend:v0.14.3
+        - name: multica-web
+          image: ghcr.io/multica-ai/multica-web:v0.14.3
+        - name: multica-collab
+          image: ghcr.io/multica-ai/multica-collab:v0.14.3
+      artifacthub.io/license: Apache-2.0
+      artifacthub.io/signKey: |
+        fingerprint: D089525241C856C7D4A34A41DB4CF65A75647D87
+        url: https://icoretech.github.io/helm/pgp-public-key.asc
+    apiVersion: v2
+    appVersion: v0.14.3
+    created: "2026-12-09T15:32:44.627860702Z"
+    dependencies:
+    - condition: postgres.enabled
+      name: postgres
+      repository: oci://registry-1.docker.io/cloudpirates
+      version: 0.19.3
+    - condition: redis.enabled
+      name: redis
+      repository: oci://registry-1.docker.io/cloudpirates
+      version: 0.27.4
+    description: Multica managed agents platform for Kubernetes
+    digest: 3ed04847bee7e8dded1c04d35c458fabf0263cb060accd61760a49b1b8bfeb59
+    home: https://github.com/multica-ai/multica
+    icon: https://raw.githubusercontent.com/multica-ai/multica/main/docs/assets/logo-light.svg
+    keywords:
+    - multica
+    - agents
+    - codex
+    - claude-code
+    - ai
+    kubeVersion: '>= 1.24.0-0'
+    maintainers:
+    - email: claudio@icorete.ch
+      name: masterkain
+      url: https://github.com/masterkain
+    name: multica
+    sources:
+    - https://github.com/multica-ai/multica
+    - https://github.com/icoretech/helm/tree/main/charts/multica
+    type: application
+    urls:
+    - https://github.com/icoretech/helm/releases/download/multica-0.15.0/multica-0.15.0.tgz
+    version: 0.15.0
   - annotations:
       artifacthub.io/images: |
         - name: multica-backend
@@ -30604,4 +30731,4 @@ entries:
     urls:
     - https://github.com/icoretech/helm/releases/download/tolgee-0.1.0/tolgee-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-09T15:25:16.557982231Z"
+generated: "2026-12-09T15:32:44.6286269Z"
