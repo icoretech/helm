@@ -1,0 +1,4 @@
+tolgee:
+  contentDelivery:
+    storage:
+      allowLocalAddresses: "true"

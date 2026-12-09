@@ -1,0 +1,40 @@
+suite: passkey configuration and project content storage
+templates:
+  - deployment.yaml
+tests:
+  - it: leaves optional settings to Tolgee by default
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name=="TOLGEE_AUTHENTICATION_JWT_SUPER_EXPIRATION")]
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name=="TOLGEE_CONTENT_DELIVERY_STORAGE_ALLOW_LOCAL_ADDRESSES")]
+
+  - it: renders the browser origin, millisecond lifetime and explicit storage policy
+    values:
+      - values/valid-passkey-storage.yaml
+    set:
+      tolgee.config:
+        tolgee.content-delivery.storage.allow-local-addresses: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="TOLGEE_FRONT_END_URL")].value
+          value: https://tolgee.example.com
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="TOLGEE_AUTHENTICATION_JWT_SUPER_EXPIRATION")].value
+          value: "3600000"
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="TOLGEE_CONTENT_DELIVERY_STORAGE_ALLOW_LOCAL_ADDRESSES")].value
+          value: "false"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TOLGEE_CONTENT_DELIVERY_STORAGE_ALLOW_LOCAL_ADDRESSES
+            value: "true"
+
+  - it: renders the explicit project storage opt-in
+    set:
+      tolgee.contentDelivery.storage.allowLocalAddresses: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="TOLGEE_CONTENT_DELIVERY_STORAGE_ALLOW_LOCAL_ADDRESSES")].value
+          value: "true"

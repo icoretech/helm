@@ -316,7 +316,7 @@ database:
     periodSeconds: 2
 
 tolgee:
-  # -- Public frontend URL (recommended for secure link generation).
+  # -- Public frontend URL for generated links and passkeys. Passkeys require an HTTPS domain (or http://localhost for development).
   frontEndUrl: ""
 
   # -- Public backend URL used for OAuth issuer and endpoint discovery. Empty preserves Tolgee's URL resolution.
@@ -415,6 +415,9 @@ tolgee:
 
       # -- Secret key for initial password.
       key: ""
+
+    # -- (int) Lifetime of elevated authentication for sensitive operations, in milliseconds. Null uses the application default (8 hours).
+    jwtSuperExpiration: null
 
     # -- tolgee.authentication.jwt-secret
     jwtSecret: "replace-with-a-strong-secret-at-least-32-characters"
@@ -531,6 +534,11 @@ tolgee:
   websocket:
     # -- tolgee.websocket.use-redis
     useRedis: null
+
+  contentDelivery:
+    storage:
+      # -- (bool) Allow project content delivery to target private S3 or Azure endpoints. Null keeps upstream SSRF protection enabled.
+      allowLocalAddresses: null
 
   webhook:
     # -- tolgee.webhook.allow-local-addresses. Enables internal/private webhook target URLs; keep null/false unless webhook targets are deliberately reachable only on a trusted internal network.

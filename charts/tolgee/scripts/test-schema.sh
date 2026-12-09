@@ -20,6 +20,7 @@ for f in \
   tests/values/valid-azure-inline.yaml \
   tests/values/valid-azure-secretref.yaml \
   tests/values/valid-released-config.yaml \
+  tests/values/valid-passkey-storage.yaml \
   tests/values/valid-runtime-configuration.yaml \
   tests/values/valid-global.yaml
   do
@@ -52,6 +53,8 @@ for f in \
   tests/values/invalid-external-reserved-extraenv.yaml \
   tests/values/invalid-external-wait-missing-host.yaml \
   tests/values/invalid-http-route-parents.yaml \
+  tests/values/invalid-content-storage-policy.yaml \
+  tests/values/invalid-jwt-super-expiration.yaml \
   tests/values/invalid-jwt-secretref-missing-key.yaml \
   tests/values/invalid-metrics-servicemonitor-without-metrics.yaml \
   tests/values/invalid-nodeport.yaml \

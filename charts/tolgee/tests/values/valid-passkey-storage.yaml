@@ -1,0 +1,9 @@
+tolgee:
+  frontEndUrl: https://tolgee.example.com
+  authentication:
+    enabled: true
+    nativeEnabled: true
+    jwtSuperExpiration: 3600000
+  contentDelivery:
+    storage:
+      allowLocalAddresses: false

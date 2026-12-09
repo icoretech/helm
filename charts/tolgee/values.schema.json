@@ -498,6 +498,7 @@
                 "key": { "type": "string" }
               }
             },
+            "jwtSuperExpiration": { "type": ["integer", "null"], "minimum": 0 },
             "jwtSecret": { "type": "string" },
             "jwtSecretRef": {
               "type": "object",
@@ -723,6 +724,19 @@
           "additionalProperties": false,
           "properties": {
             "useRedis": { "type": ["boolean", "null"] }
+          }
+        },
+        "contentDelivery": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "storage": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "allowLocalAddresses": { "type": ["boolean", "null"] }
+              }
+            }
           }
         },
         "webhook": {
