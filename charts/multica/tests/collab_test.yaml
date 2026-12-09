@@ -1,0 +1,64 @@
+suite: collaboration topology
+templates:
+  - collab-deployment.yaml
+  - callback-service.yaml
+  - collab-service.yaml
+  - backend-deployment.yaml
+  - backend-service.yaml
+  - gatewayapi-httproute.yaml
+  - ingress.yaml
+tests:
+  - it: creates no collaboration server by default
+    template: collab-deployment.yaml
+    asserts:
+      - hasDocuments: { count: 0 }
+  - it: runs one co-editing process across rollouts
+    template: collab-deployment.yaml
+    values: [values/valid-collab.yaml]
+    set:
+      storage.local.baseUrl: https://files.example.org:8443/uploads
+    asserts:
+      - equal: { path: 'spec.replicas', value: 1 }
+      - equal: { path: 'spec.strategy.type', value: Recreate }
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="MULTICA_API_URL")].value
+          value: http://RELEASE-NAME-multica-callback:8096
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="MULTICA_CDN_DOMAIN")].value
+          value: files.example.org
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="COLLAB_SECRET")].valueFrom.secretKeyRef
+          value: { name: collab-test, key: key }
+  - it: enables the backend with the same secret and internal endpoint
+    template: backend-deployment.yaml
+    values: [values/valid-collab.yaml]
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="COLLAB_SECRET")].valueFrom.secretKeyRef
+          value: { name: collab-test, key: key }
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="COLLAB_INTERNAL_URL")].value
+          value: http://RELEASE-NAME-multica-collab:8095
+  - it: uses a separate internal callback Service even with a public backend
+    template: callback-service.yaml
+    values: [values/valid-collab.yaml]
+    set: { backend.service.type: LoadBalancer }
+    asserts:
+      - equal: { path: 'spec.type', value: ClusterIP }
+      - equal: { path: 'spec.ports[0].port', value: 8096 }
+      - equal: { path: 'spec.selector["app.kubernetes.io/component"]', value: backend }
+  - it: routes editing sockets to the backend in Ingress
+    template: ingress.yaml
+    values: [values/valid-collab.yaml, values/valid-ingress.yaml]
+    asserts:
+      - equal:
+          path: spec.rules[0].http.paths[?(@.path=="/collab")].backend.service.name
+          value: RELEASE-NAME-multica-backend
+  - it: routes editing sockets to the backend in HTTPRoute
+    template: gatewayapi-httproute.yaml
+    values: [values/valid-collab.yaml, values/valid-httproute.yaml]
+    asserts:
+      - contains:
+          path: spec.rules[0].matches
+          content: { path: { type: Exact, value: /collab } }
+      - equal: { path: 'spec.rules[0].backendRefs[0].name', value: RELEASE-NAME-multica-backend }

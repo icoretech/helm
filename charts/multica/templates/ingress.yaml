@@ -24,6 +24,15 @@ spec:
       http:
         paths:
           {{- if $.Values.ingress.backendPaths.enabled }}
+          {{- if $.Values.collab.enabled }}
+          - path: /collab
+            pathType: Exact
+            backend:
+              service:
+                name: {{ include "multica.backendServiceName" $ }}
+                port:
+                  number: {{ $.Values.backend.service.port }}
+          {{- end }}
           {{- range $.Values.ingress.backendPaths.paths }}
           - path: {{ .path }}
             pathType: {{ .pathType | default "Prefix" }}

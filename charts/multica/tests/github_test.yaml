@@ -36,23 +36,36 @@ tests:
           path: spec.template.spec.containers[0].env[?(@.name=="GITHUB_APP_PRIVATE_KEY")].valueFrom.secretKeyRef.key
           value: GITHUB_APP_PRIVATE_KEY
 
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="GITHUB_APP_CLIENT_ID")].value
+          value: client-id
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="GITHUB_APP_CLIENT_SECRET")].valueFrom.secretKeyRef.key
+          value: client-secret
+
   - it: rejects slug-only GitHub App config
     values:
       - values/invalid-github-appslug-only.yaml
     asserts:
       - failedTemplate: {}
 
-  - it: rejects webhook secret-only GitHub App config
+  - it: accepts a webhook-only installation without enabling Connect
     values:
-      - values/invalid-github-webhook-only.yaml
+      - values/valid-github-webhook-only.yaml
     asserts:
-      - failedTemplate: {}
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="GITHUB_WEBHOOK_SECRET")].value
+          value: webhook-secret
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name=="GITHUB_APP_SLUG")]
 
-  - it: rejects GitHub App secret-ref-only config
+  - it: accepts an existing webhook secret without a slug
     values:
-      - values/invalid-github-secret-ref-only.yaml
+      - values/valid-github-secret-ref-only.yaml
     asserts:
-      - failedTemplate: {}
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="GITHUB_WEBHOOK_SECRET")].valueFrom.secretKeyRef.key
+          value: GITHUB_WEBHOOK_SECRET
 
   - it: rejects GitHub App secret refs without a key
     values:

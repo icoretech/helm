@@ -58,6 +58,18 @@ app.kubernetes.io/component: {{ .component }}
 {{- printf "%s-backend" (include "multica.fullname" .) | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
+{{- define "multica.collabName" -}}
+{{- printf "%s-collab" (include "multica.fullname" . | trunc 56 | trimSuffix "-") }}
+{{- end }}
+
+{{- define "multica.callbackName" -}}
+{{- printf "%s-callback" (include "multica.fullname" . | trunc 54 | trimSuffix "-") }}
+{{- end }}
+
+{{- define "multica.jwtSecretName" -}}
+{{- printf "%s-jwt" (include "multica.fullname" . | trunc 59 | trimSuffix "-") }}
+{{- end }}
+
 {{/* Frontend service name. */}}
 {{- define "multica.frontendServiceName" -}}
 {{- include "multica.fullname" . }}
@@ -198,6 +210,8 @@ feature-flags.yaml
 {{- with .Values.backend.llm.apiKeyRef }}{{- if .name }}{{- $refs = append $refs (dict "name" .name "key" .key) }}{{- end }}{{- end }}
 {{- with .Values.backend.plugins.secretKeyRef }}{{- if .name }}{{- $refs = append $refs (dict "name" .name "key" .key) }}{{- end }}{{- end }}
 {{- with .Values.backend.google.clientSecretRef }}{{- if .name }}{{- $refs = append $refs (dict "name" .name "key" .key) }}{{- end }}{{- end }}
+{{- with .Values.backend.github.clientSecretRef }}{{- if .name }}{{- $refs = append $refs (dict "name" .name "key" .key) }}{{- end }}{{- end }}
+{{- with .Values.backend.config.cloud.serviceTokenRef }}{{- if .name }}{{- $refs = append $refs (dict "name" .name "key" .key) }}{{- end }}{{- end }}
 {{- with .Values.backend.github.webhookSecretRef }}{{- if .name }}{{- $refs = append $refs (dict "name" .name "key" .key) }}{{- end }}{{- end }}
 {{- with .Values.backend.github.appPrivateKeyRef }}{{- if .name }}{{- $refs = append $refs (dict "name" .name "key" .key) }}{{- end }}{{- end }}
 {{- with .Values.backend.lark.secretKeyRef }}{{- if .name }}{{- $refs = append $refs (dict "name" .name "key" .key) }}{{- end }}{{- end }}
@@ -309,11 +323,14 @@ data:
 {{- if and .Values.realtime.redisClusterMode .Values.realtime.relay.mode (ne .Values.realtime.relay.mode "sharded") -}}
 {{- fail "multica: realtime.redisClusterMode=true requires realtime.relay.mode=sharded or an empty mode to use the upstream default" -}}
 {{- end -}}
+{{- if and .Values.collab.enabled (not (and .Values.collab.secretRef.name .Values.collab.secretRef.key)) -}}
+{{- fail "multica: collab.secretRef.name and key are required when collab.enabled=true" -}}
+{{- end -}}
+{{- if and (not .Values.backend.config.jwtSecretRef.name) (not (has (lower (trim .Values.backend.config.appEnv)) (list "development" "dev" "local" "test"))) (has (trim .Values.backend.config.jwtSecret) (list "change-me-in-production" "multica-dev-secret-change-in-production")) -}}
+{{- fail "multica: production rejects this JWT placeholder; configure backend.config.jwtSecretRef or clear jwtSecret to generate a secret" -}}
+{{- end -}}
 {{- if and .Values.backend.github.appSlug (not (or .Values.backend.github.webhookSecret .Values.backend.github.webhookSecretRef.name)) -}}
 {{- fail "multica: backend.github.webhookSecret or backend.github.webhookSecretRef.name is required when backend.github.appSlug is set" -}}
-{{- end -}}
-{{- if and (or .Values.backend.github.webhookSecret .Values.backend.github.webhookSecretRef.name) (not .Values.backend.github.appSlug) -}}
-{{- fail "multica: backend.github.appSlug is required when backend.github.webhookSecret or backend.github.webhookSecretRef.name is set" -}}
 {{- end -}}
 {{- if and .Values.backend.github.webhookSecretRef.name (not .Values.backend.github.webhookSecretRef.key) -}}
 {{- fail "multica: backend.github.webhookSecretRef.key is required when backend.github.webhookSecretRef.name is set" -}}
@@ -387,4 +404,9 @@ data:
 {{- if and .Values.backend.autoscaling.enabled .Values.storage.local.persistence.enabled (not .Values.storage.s3.bucket) -}}
 {{- fail "multica: backend autoscaling requires S3 storage or disabling local upload persistence" -}}
 {{- end -}}
+{{- end }}
+
+{{- define "multica.collabSecretChecksum" -}}
+{{- $secret := lookup "v1" "Secret" .Release.Namespace .Values.collab.secretRef.name | default dict -}}
+{{- dig "data" .Values.collab.secretRef.key "" $secret | sha256sum -}}
 {{- end }}

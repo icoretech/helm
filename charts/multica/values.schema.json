@@ -250,6 +250,9 @@
               "properties": {
                 "url": {
                   "type": "string"
+                },
+                "serviceTokenRef": {
+                  "$ref": "#/definitions/secretRef"
                 }
               }
             },
@@ -414,6 +417,12 @@
             },
             "appPrivateKeyRef": {
               "$ref": "#/definitions/secretRef"
+            },
+            "clientId": {
+              "type": "string"
+            },
+            "clientSecretRef": {
+              "$ref": "#/definitions/secretRef"
             }
           },
           "allOf": [
@@ -466,58 +475,6 @@
               "then": {
                 "required": [
                   "backend.github.webhookSecret or backend.github.webhookSecretRef is required when backend.github.appSlug is set"
-                ]
-              }
-            },
-            {
-              "if": {
-                "allOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "properties": {
-                          "webhookSecret": {
-                            "minLength": 1
-                          }
-                        },
-                        "required": [
-                          "webhookSecret"
-                        ]
-                      },
-                      {
-                        "properties": {
-                          "webhookSecretRef": {
-                            "type": "object",
-                            "properties": {
-                              "name": {
-                                "minLength": 1
-                              }
-                            },
-                            "required": [
-                              "name"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "webhookSecretRef"
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "appSlug": {
-                          "minLength": 1
-                        }
-                      }
-                    }
-                  }
-                ]
-              },
-              "then": {
-                "required": [
-                  "backend.github.appSlug is required when backend.github.webhookSecret or backend.github.webhookSecretRef.name is set"
                 ]
               }
             },
@@ -1524,6 +1481,27 @@
         },
         "expirySafetyMargin": {
           "type": "string"
+        }
+      }
+    },
+    "collab": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "image": {
+          "$ref": "#/definitions/image"
+        },
+        "secretRef": {
+          "$ref": "#/definitions/secretRef"
+        },
+        "cdnDomain": {
+          "type": "string"
+        },
+        "resources": {
+          "type": "object"
         }
       }
     }

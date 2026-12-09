@@ -20,6 +20,11 @@ spec:
   rules:
     {{- if .Values.httpRoute.backendMatches.enabled }}
     - matches:
+        {{- if .Values.collab.enabled }}
+        - path:
+            type: Exact
+            value: /collab
+        {{- end }}
         {{- toYaml .Values.httpRoute.backendMatches.matches | nindent 8 }}
       backendRefs:
         - name: {{ include "multica.backendServiceName" . }}

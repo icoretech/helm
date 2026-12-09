@@ -145,6 +145,11 @@ backend:
     cloud:
       # -- Public Multica Cloud URL used for cloud-linked flows. Empty disables the cloud link.
       url: ""
+      serviceTokenRef:
+        # -- Existing Secret containing the bearer token required by managed Cloud when cloud.url is set.
+        name: ""
+        # -- Secret key for the Cloud service token.
+        key: ""
     # -- URL used by the backend to reach the daemon control API. Empty keeps the server default.
     daemonServerUrl: ""
     # -- Optional graceful shutdown hold duration. Keep terminationGracePeriodSeconds larger than this value.
@@ -155,8 +160,8 @@ backend:
     vcsIntegrationEnabled: false
     # -- Comma-separated CIDRs whose X-Forwarded-For/X-Real-IP headers are trusted by Multica's autopilot webhook limiter.
     trustedProxies: ""
-    # -- JWT signing secret. Replace in production or use jwtSecretRef.
-    jwtSecret: change-me-in-production
+    # -- JWT signing secret. When empty and jwtSecretRef is unset, generate a release Secret and reuse it on Helm upgrades.
+    jwtSecret: ""
     jwtSecretRef:
       # -- Existing secret containing JWT_SECRET.
       name: ""
@@ -243,6 +248,13 @@ backend:
   github:
     # -- GitHub App slug.
     appSlug: ""
+    # -- GitHub App OAuth client ID for new connections (not the App ID).
+    clientId: ""
+    clientSecretRef:
+      # -- Existing Secret containing the GitHub App OAuth client secret.
+      name: ""
+      # -- Secret key for the GitHub App OAuth client secret.
+      key: ""
     # -- GitHub App webhook secret. Prefer webhookSecretRef for production deployments.
     webhookSecret: ""
     webhookSecretRef:
@@ -250,7 +262,7 @@ backend:
       name: ""
       # -- Secret key for GITHUB_WEBHOOK_SECRET.
       key: ""
-    # -- Optional GitHub App ID used to enrich connected account names after install.
+    # -- GitHub App ID. Required with the private key for new connections.
     appId: ""
     # -- Optional GitHub App private key PEM. Prefer appPrivateKeyRef for production deployments.
     appPrivateKey: ""
@@ -433,6 +445,26 @@ backend:
     targetCPUUtilizationPercentage: 80
     # -- Target memory utilization percentage.
     targetMemoryUtilizationPercentage:
+
+collab:
+  # -- Deploy a single live document co-editing server. Requires secretRef. Disabled leaves ordinary API saves unchanged.
+  enabled: false
+  image:
+    # -- Collaboration server image repository.
+    repository: ghcr.io/multica-ai/multica-collab
+    # -- Image tag override; defaults to the chart appVersion.
+    tag: ""
+    # -- Collaboration server image pull policy.
+    pullPolicy: IfNotPresent
+  secretRef:
+    # -- Existing Secret shared by the backend and collaboration server.
+    name: ""
+    # -- Key containing a stable, long random secret.
+    key: ""
+  # -- CDN hostname override. Otherwise derive from the backend storage configuration.
+  cdnDomain: ""
+  # -- Resource requests and limits for the collaboration server.
+  resources: {}
 
 frontend:
   # -- Number of frontend replicas.

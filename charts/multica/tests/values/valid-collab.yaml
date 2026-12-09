@@ -1,0 +1,5 @@
+collab:
+  enabled: true
+  secretRef:
+    name: collab-test
+    key: key

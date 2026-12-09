@@ -20,6 +20,9 @@ spec:
     metadata:
       annotations:
         checksum/secret-refs: {{ include "multica.backendSecretChecksumInput" . | sha256sum }}
+        {{- if .Values.collab.enabled }}
+        checksum/collab-secret: {{ include "multica.collabSecretChecksum" . }}
+        {{- end }}
         checksum/feature-flags: {{ include "multica.featureFlagsChecksumInput" . | sha256sum }}
         {{- if .Values.backend.extraCACerts.configMap }}
         checksum/extra-ca-certs: {{ include "multica.extraCACertsChecksumInput" . | sha256sum }}
@@ -273,9 +276,15 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.backend.config.jwtSecretRef.name | quote }}
                   key: {{ required "multica: backend.config.jwtSecretRef.key is required" .Values.backend.config.jwtSecretRef.key | quote }}
-            {{- else }}
+            {{- else if .Values.backend.config.jwtSecret }}
             - name: JWT_SECRET
               value: {{ .Values.backend.config.jwtSecret | quote }}
+            {{- else }}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "multica.jwtSecretName" . }}
+                  key: JWT_SECRET
             {{- end }}
             {{- $_ := set $managed "JWT_SECRET" true }}
             - name: CORS_ALLOWED_ORIGINS
@@ -323,6 +332,44 @@ spec:
               value: {{ .Values.backend.config.cloud.url | quote }}
             {{- end }}
             {{- $_ := set $managed "MULTICA_CLOUD_URL" true }}
+            {{- with .Values.backend.config.cloud.serviceTokenRef }}
+            {{- if .name }}
+            - name: MULTICA_CLOUD_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .name | quote }}
+                  key: {{ required "multica: backend.config.cloud.serviceTokenRef.key is required" .key | quote }}
+            {{- $_ := set $managed "MULTICA_CLOUD_SERVICE_TOKEN" true }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.backend.github.clientSecretRef }}
+            {{- if .name }}
+            - name: GITHUB_APP_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .name | quote }}
+                  key: {{ required "multica: backend.github.clientSecretRef.key is required" .key | quote }}
+            {{- $_ := set $managed "GITHUB_APP_CLIENT_SECRET" true }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.backend.github.clientId }}
+            - name: GITHUB_APP_CLIENT_ID
+              value: {{ . | quote }}
+            {{- $_ := set $managed "GITHUB_APP_CLIENT_ID" true }}
+            {{- end }}
+            {{- if .Values.collab.enabled }}
+            - name: COLLAB_SECRET
+              valueFrom:
+                secretKeyRef:
+                  {{- toYaml .Values.collab.secretRef | nindent 18 }}
+            - name: COLLAB_INTERNAL_URL
+              value: "http://{{ include "multica.collabName" . }}:8095"
+            - name: COLLAB_CALLBACK_ADDR
+              value: ":8096"
+            {{- range list "COLLAB_SECRET" "COLLAB_INTERNAL_URL" "COLLAB_CALLBACK_ADDR" }}
+            {{- $_ := set $managed . true }}
+            {{- end }}
+            {{- end }}
             {{- if .Values.backend.config.daemonServerUrl }}
             - name: MULTICA_DAEMON_SERVER_URL
               value: {{ .Values.backend.config.daemonServerUrl | quote }}

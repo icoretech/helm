@@ -40,16 +40,14 @@ Leave `frontend.config.publicApiUrl` and `frontend.config.publicWsUrl` empty for
 helm repo add icoretech https://icoretech.github.io/helm
 helm repo update
 helm upgrade --install multica icoretech/multica \
-  -n multica --create-namespace \
-  --set backend.config.jwtSecret="replace-with-a-strong-secret-at-least-32-characters"
+  -n multica --create-namespace
 ```
 
 OCI:
 
 ```bash
 helm upgrade --install multica oci://ghcr.io/icoretech/charts/multica \
-  -n multica --create-namespace \
-  --set backend.config.jwtSecret="replace-with-a-strong-secret-at-least-32-characters"
+  -n multica --create-namespace
 ```
 
 ## Production Shape
@@ -158,12 +156,18 @@ The chart mounts the certificates read-only at `/etc/multica/ca-certs` and sets 
 
 For gateways that support it, `backend.llm.disableThinking=true` sends `chat_template_kwargs: {"enable_thinking": false}` on every assist request. Leave it `false` for standard OpenAI endpoints, which can reject this non-standard field.
 
-GitHub App integration needs the app slug and webhook secret. Optionally set `backend.github.appId` with `backend.github.appPrivateKeyRef` so Multica can enrich the connected account name immediately after install. Store secrets in an existing Kubernetes Secret:
+### GitHub App
+
+Webhook-only installations need just `backend.github.webhookSecretRef`. New connections in Settings → Code → GitHub require all six credentials below. In the GitHub App settings enable **Request user authorization (OAuth) during installation** and set the first callback URL to `https://<api-host>/api/github/setup`. The OAuth client ID and secret are distinct from the App ID and private key:
 
 ```yaml
 backend:
   github:
     appSlug: multica-example
+    clientId: your-github-app-client-id
+    clientSecretRef:
+      name: multica-github
+      key: GITHUB_APP_CLIENT_SECRET
     webhookSecretRef:
       name: multica-github
       key: GITHUB_WEBHOOK_SECRET
@@ -218,6 +222,27 @@ usageRollups:
 Redis-backed features — realtime fanout, channel WebSocket leases, rate limits, and token caches — share the single `realtime.redisUrl` (`REDIS_URL`) connection. For native Redis Cluster or ElastiCache Serverless endpoints, set `realtime.redisClusterMode=true` with a database-0 URL; cluster mode permits only `realtime.relay.mode=sharded` (or an empty value for the upstream default). Standalone Redis also supports `legacy` and `dual`. `stream` is not a supported mode.
 
 For upgrades, `migrations.preUpgradeJob.enabled` runs the backend image as a Helm `pre-upgrade` hook before the Deployment rolls. It first runs `./migrate up`; if Multica refuses to drop legacy daily rollups because `task_usage_hourly` has not been seeded yet, the hook runs `./backfill_task_usage_hourly` and retries `./migrate up`. This matches the upstream `v0.3.5` self-host upgrade order while keeping the regular backend entrypoint unchanged.
+
+### Upgrading to chart 0.15.0 (Multica v0.14.3)
+
+- Preserve your existing JWT signing key on upgrade. When neither `backend.config.jwtSecretRef` nor `jwtSecret` is supplied, Helm generates a release Secret and reuses it on subsequent upgrades. For GitOps/offline renders or credentials that must survive uninstall, use a separately managed `jwtSecretRef`: offline renderers cannot look up a live key. The old `change-me-in-production` placeholder cannot start the production backend. Only `development`, `dev`, `local` and `test` allow development fallbacks.
+- If `backend.config.cloud.url` is set, supply the matching Cloud bearer token via `backend.config.cloud.serviceTokenRef` or the existing `MULTICA_CLOUD_SERVICE_TOKEN` environment source. Self-hosted installations without managed Cloud need neither.
+- Auth endpoints use a bounded in-memory limiter without Redis, and fail closed if configured Redis is unreachable. WeCom multi-replica delivery needs Redis and sharded or dual relay mode.
+- Other upstream options are available through `backend.extraEnv`: `MULTICA_DATA_KEY_KMS_KEY_ID` enables KMS-backed agent secret encryption (grant the backend workload identity access to the key); `ACCESS_ALLOWED_EMAILS` restricts **existing accounts and tokens** as well as new users, unlike signup allowlists. `WORKSPACE_CREATION_ALLOWED_EMAILS` limits who may create workspaces. Use `frontend.extraEnv` for the optional runtime `GOOGLE_ANALYTICS_ID`.
+
+### Live document co-editing
+
+Co-editing is optional. When disabled, documents still save via the backend API. Create a release-namespace Secret containing a stable random key (`openssl rand -hex 32`), then enable both ends together:
+
+```yaml
+collab:
+  enabled: true
+  secretRef:
+    name: multica-collab-auth
+    key: COLLAB_SECRET
+```
+
+Open documents live in memory, so the chart runs **one** collab replica with `Recreate` upgrades. Route the exact `/collab` WebSocket path to the public **backend** if you manage routing yourself; chart-managed backend routes do this automatically. Keep the collaboration server (8095) and backend callback listener (8096) internal; never publish them through your proxy. Shared clusters should restrict these ports with network policies. To also enable live issue descriptions, set `FF_ISSUE_DESCRIPTION_LIVE=true` in `backend.extraEnv`.
 
 ### Upgrading to chart 0.6.2
 
