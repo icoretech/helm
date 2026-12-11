@@ -1,0 +1,75 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "web": {
+      "type": "object",
+      "properties": {
+        "image": {"type": "string"},
+        "imagePullSecrets": {"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string", "minLength": 1}}}}]},
+        "containerPort": {"type": ["integer", "null"], "minimum": 1, "maximum": 65535},
+        "terminationGracePeriodSeconds": {"type": "integer", "minimum": 0},
+        "replicaCount": {"type": "integer", "minimum": 0},
+        "cachePersistentVolume": {"$ref": "#/definitions/volume"},
+        "dataVolume": {"$ref": "#/definitions/volume"},
+        "service": {
+          "type": "object",
+          "properties": {"port": {"type": "integer", "minimum": 1, "maximum": 65535}}
+        },
+        "updateStrategy": {
+          "type": "object",
+          "properties": {"type": {"enum": ["RollingUpdate", "Recreate"]}}
+        },
+        "hpa": {
+          "type": "object",
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "maxReplicas": {"type": "integer", "minimum": 1},
+            "cpu": {"type": ["integer", "null"], "minimum": 1},
+            "memory": {"anyOf": [{"type": "null"}, {"type": "integer", "minimum": 1}, {"type": "string", "minLength": 1}]},
+            "requests": {"anyOf": [{"type": "null"}, {"type": "number", "exclusiveMinimum": 0}, {"type": "string", "minLength": 1}]}
+          }
+        },
+        "startupProbe": {"$ref": "#/definitions/probe"},
+        "livenessProbe": {"$ref": "#/definitions/probe"},
+        "readinessProbe": {"$ref": "#/definitions/probe"},
+        "extraVolumes": {"type": "array", "items": {"type": "object", "required": ["name"]}},
+        "extraVolumeMounts": {"type": "array", "items": {"type": "object", "required": ["name", "mountPath"]}},
+        "securityContext": {"type": "object"},
+        "podSecurityContext": {"type": "object"},
+        "lifecycle": {"type": "object"}
+      }
+    }
+  },
+  "definitions": {
+    "volume": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "mountPath": {"type": "string", "pattern": "^/"},
+        "accessModes": {"type": "array", "minItems": 1, "items": {"enum": ["ReadWriteOnce", "ReadWriteOncePod", "ReadWriteMany"]}},
+        "volumeMode": {"enum": ["", "Filesystem"]},
+        "existingClaim": {"type": "string"},
+        "volumeName": {"type": "string"}
+      }
+    },
+    "probe": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "periodSeconds": {"type": "integer", "minimum": 1},
+        "failureThreshold": {"type": "integer", "minimum": 1},
+        "timeoutSeconds": {"type": "integer", "minimum": 1},
+        "successThreshold": {"type": "integer", "minimum": 1},
+        "initialDelaySeconds": {"type": "integer", "minimum": 0},
+        "httpGet": {
+          "type": "object",
+          "properties": {
+            "endpoint": {"type": "string", "pattern": "^/"},
+            "httpHeaders": {"type": "array", "items": {"type": "object", "required": ["name", "value"], "properties": {"name": {"type": "string"}, "value": {"type": "string"}}}}
+          }
+        }
+      }
+    }
+  }
+}

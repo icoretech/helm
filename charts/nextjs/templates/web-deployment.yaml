@@ -1,3 +1,4 @@
+{{- include "nextjs.validate" . -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -6,13 +7,15 @@ metadata:
     {{- include "app.labels" . | nindent 4 }}
 spec:
   revisionHistoryLimit: 5
+  {{- if not .Values.web.hpa.enabled }}
   replicas: {{ .Values.web.replicaCount }}
+  {{- end }}
   strategy:
     type: {{ .Values.web.updateStrategy.type }}
     {{- if eq .Values.web.updateStrategy.type "RollingUpdate" }}
     rollingUpdate:
-      maxUnavailable: {{ default 0 .Values.web.updateStrategy.rollingUpdate.maxUnavailable }}
-      maxSurge: {{ default 1 .Values.web.updateStrategy.rollingUpdate.maxSurge }}
+      maxUnavailable: {{ .Values.web.updateStrategy.rollingUpdate.maxUnavailable }}
+      maxSurge: {{ .Values.web.updateStrategy.rollingUpdate.maxSurge }}
     {{- end }}
   selector:
     matchLabels:
@@ -31,12 +34,20 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
+      {{- with .Values.web.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- if .Values.web.runtimeClassName }}
       runtimeClassName: {{ .Values.web.runtimeClassName }}
       {{- end }}
-      {{- if (not (empty .Values.web.imagePullSecrets)) }}
+      {{- with .Values.web.imagePullSecrets }}
       imagePullSecrets:
-      - name: {{ .Values.web.imagePullSecrets }}
+        {{- if kindIs "string" . }}
+        - name: {{ . | quote }}
+        {{- else }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- end }}
       {{- if .Values.web.initContainers }}
       initContainers:
@@ -44,7 +55,15 @@ spec:
       {{- end }}
       containers:
         - name: {{ include "app.web.name" . }}
-          image: "{{ .Values.web.image }}"
+          image: {{ required "nextjs: set web.image to your built application image" .Values.web.image | quote }}
+          {{- with .Values.web.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.web.lifecycle }}
+          lifecycle:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           imagePullPolicy: {{ .Values.web.imagePullPolicy }}
           envFrom:
             - configMapRef:
@@ -56,34 +75,25 @@ spec:
             {{- end }}
           ports:
             - name: http
-              containerPort: {{ .Values.web.service.port }}
+              containerPort: {{ default .Values.web.service.port .Values.web.containerPort }}
               protocol: TCP
-          {{- if .Values.web.livenessProbe.enabled }}
-          livenessProbe:
+          {{- range $name := list "startupProbe" "livenessProbe" "readinessProbe" }}
+          {{- $probe := index $.Values.web $name }}
+          {{- if $probe.enabled }}
+          {{ $name }}:
             httpGet:
-              path: {{ .Values.web.livenessProbe.httpGet.endpoint }}
+              path: {{ $probe.httpGet.endpoint | quote }}
               port: http
-              httpHeaders: {{ .Values.web.livenessProbe.httpGet.httpHeaders }}
-            initialDelaySeconds: {{ .Values.web.livenessProbe.initialDelaySeconds }}
-            periodSeconds: {{ .Values.web.livenessProbe.periodSeconds }}
-            timeoutSeconds: {{ .Values.web.livenessProbe.timeoutSeconds }}
-            failureThreshold: {{ .Values.web.livenessProbe.failureThreshold }}
-            successThreshold: {{ .Values.web.livenessProbe.successThreshold }}
+              {{- with $probe.httpGet.httpHeaders }}
+              httpHeaders:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+            {{- omit $probe "enabled" "httpGet" | toYaml | nindent 12 }}
           {{- end }}
-          {{- if .Values.web.readinessProbe.enabled }}
-          readinessProbe:
-            httpGet:
-              path: {{ .Values.web.readinessProbe.httpGet.endpoint }}
-              port: http
-              httpHeaders: {{ .Values.web.readinessProbe.httpGet.httpHeaders }}
-            initialDelaySeconds: {{ .Values.web.readinessProbe.initialDelaySeconds }}
-            periodSeconds: {{ .Values.web.readinessProbe.periodSeconds }}
-            timeoutSeconds: {{ .Values.web.readinessProbe.timeoutSeconds }}
-            failureThreshold: {{ .Values.web.readinessProbe.failureThreshold }}
-            successThreshold: {{ .Values.web.readinessProbe.successThreshold }}
           {{- end }}
           resources:
             {{- toYaml .Values.web.resources | nindent 12 }}
+          {{- if or .Values.web.cachePersistentVolume.enabled .Values.web.dataVolume.enabled .Values.web.extraVolumeMounts }}
           volumeMounts:
             {{- if .Values.web.cachePersistentVolume.enabled }}
             - name: next-cache
@@ -93,34 +103,14 @@ spec:
             - name: next-data
               mountPath: {{ .Values.web.dataVolume.mountPath }}
             {{- end }}
-        {{- if .Values.web.extraContainers }}
-        {{- range .Values.web.extraContainers }}
-        - name: {{ .name | quote }}
-          image: {{ .image | quote }}
-          {{- if .command }}
-          command:
-            {{- toYaml .command | nindent 12 }}
+            {{- with .Values.web.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
-          {{- if .args }}
-          args:
-            {{- toYaml .args | nindent 12 }}
-          {{- end }}
-          {{- if .env }}
-          env:
-            {{- toYaml .env | nindent 12 }}
-          {{- end }}
-          {{- if .resources }}
-          resources:
-            {{- toYaml .resources | nindent 12 }}
-          {{- end }}
-          {{- if .volumeMounts }}
-          volumeMounts:
-            {{- toYaml .volumeMounts | nindent 12 }}
-          {{- end }}
+        {{- with .Values.web.extraContainers }}
+        {{- toYaml . | nindent 8 }}
         {{- end }}
-        {{- end }}
-
-      terminationGracePeriodSeconds: {{ .Values.web.terminationGracePeriodSeconds | default 30 }}
+      terminationGracePeriodSeconds: {{ .Values.web.terminationGracePeriodSeconds }}
       {{- with .Values.web.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -133,14 +123,19 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- if or .Values.web.cachePersistentVolume.enabled .Values.web.dataVolume.enabled .Values.web.extraVolumes }}
       volumes:
         {{- if .Values.web.cachePersistentVolume.enabled }}
         - name: next-cache
           persistentVolumeClaim:
-            claimName: {{ include "app.web.name" . }}-next-cache
+            claimName: {{ default (printf "%s-next-cache" (include "app.web.name" .)) .Values.web.cachePersistentVolume.existingClaim | quote }}
         {{- end }}
         {{- if .Values.web.dataVolume.enabled }}
         - name: next-data
           persistentVolumeClaim:
-            claimName: {{ include "app.web.name" . }}-next-data
+            claimName: {{ default (printf "%s-next-data" (include "app.web.name" .)) .Values.web.dataVolume.existingClaim | quote }}
         {{- end }}
+        {{- with .Values.web.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- end }}

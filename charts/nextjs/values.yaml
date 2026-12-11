@@ -3,10 +3,21 @@ fullnameOverride: ''
 
 web:
   imagePullPolicy: IfNotPresent
-  imagePullSecrets: ''  # must be present in namespace
-  # image -- Container image for the app. Override this for your Next.js image.
-  image: nginx:latest
-  terminationGracePeriodSeconds: 0
+  # -- Name of one existing pull Secret, or a Kubernetes list of name references.
+  imagePullSecrets: ''
+  # -- Required application image. Build once and deploy the same immutable image on every replica.
+  image: ''
+  # -- Container listener port. Null uses web.service.port for compatibility. Configure the image to listen here.
+  containerPort: null
+  # -- Grace period for preStop and graceful server shutdown, in seconds.
+  terminationGracePeriodSeconds: 30
+  lifecycle: {}
+  podSecurityContext: {}
+  securityContext: {}
+  # -- Additional pod volumes, for example an emptyDir for writable, per-pod cache files.
+  extraVolumes: []
+  # -- Extra mounts on the application container. Do not mount over built server code.
+  extraVolumeMounts: []
   replicaCount: 1
   runtimeClassName:
   # podAnnotations -- Additional annotations to add to the web Pod template (e.g., `secret.reloader.stakater.com/auto: "true"`).
@@ -60,38 +71,40 @@ web:
   #         echo "Sidecar: Next.js never became ready, giving up."
   #         exit 1
 
-  # not sure about the usefulness of this - we are trying to solve some caching issues with next.js
-  # so this should be considered experimental.
+  # -- Optional filesystem persistence, NOT distributed ISR or Cache Components storage. See Caching in the README.
   cachePersistentVolume:
-    enabled: false  # If set to true, a PersistentVolumeClaim (PVC) will be created for caching
-    storageClass: ''  # The storage class to use for the PVC. If not set, the default StorageClass will be used
-    existingClaim: ''  # If set, this existing PVC will be used instead of creating a new one
-    accessModes:
-      - ReadWriteOnce  # The access modes for the PVC. Can be ReadWriteOnce, ReadOnlyMany, or ReadWriteMany. If cachePersistentVolume is enabled and replicaCount is more than 1, this should be set to ReadWriteMany
-    annotations: {}  # Annotations to add to the PVC
-    size: 1Gi  # The requested storage size for the PVC
-    volumeMode: ''  # The volume mode for the PVC. Can be either "Filesystem" (default) or "Block"
-    mountPath: /app/.next/cache  # The path to mount the volume in the container
+    enabled: false
+    storageClass: ''
+    # -- Mount this existing PVC in the release namespace; Helm does not create or own it.
+    existingClaim: ''
+    # -- Optional PV name to bind the chart-managed PVC to (not a PVC name).
+    volumeName: ''
+    accessModes: [ReadWriteOnce]
+    annotations: {}
+    size: 1Gi
+    volumeMode: ''
+    mountPath: /app/.next/cache
 
+  # -- Optional application data volume, independent of Next.js caching. Uses the same PVC options as cachePersistentVolume.
   dataVolume:
-    enabled: false  # If set to true, a PersistentVolumeClaim (PVC) will be created
-    storageClass: ''  # The storage class to use for the PVC. If not set, the default StorageClass will be used
-    existingClaim: ''  # If set, this existing PVC will be used instead of creating a new one
-    accessModes:
-      - ReadWriteOnce  # The access modes for the PVC. Can be ReadWriteOnce, ReadOnlyMany, or ReadWriteMany. If dataVolume is enabled and replicaCount is more than 1, this should be set to ReadWriteMany
-    annotations: {}  # Annotations to add to the PVC
-    size: 1Gi  # The requested storage size for the PVC
-    volumeMode: ''  # The volume mode for the PVC. Can be either "Filesystem" (default) or "Block"
-    mountPath: /app/data  # The path to mount the volume in the container
+    enabled: false
+    storageClass: ''
+    existingClaim: ''
+    volumeName: ''
+    accessModes: [ReadWriteOnce]
+    annotations: {}
+    size: 1Gi
+    volumeMode: ''
+    mountPath: /app/data
 
   hpa:
     enabled: false
     maxReplicas: 10
-    # average total CPU usage per pod (1-100)
+    # -- Target CPU utilization as a percentage of requested CPU.
     cpu:
-    # average memory usage per pod (100Mi-1Gi)
+    # -- Memory quantity per pod (e.g. 256Mi); an integer retains legacy percentage-of-request semantics.
     memory:
-    # average http requests per second per pod (k8s-prometheus-adapter)
+    # -- Average http_requests per pod. Requires a custom metrics adapter.
     requests:
 
   ingress:
@@ -130,6 +143,18 @@ web:
     nodePort:
     annotations: {}
 
+  # -- Optional HTTP probe to delay readiness and liveness during a slow startup.
+  startupProbe:
+    enabled: false
+    httpGet:
+      endpoint: /
+      httpHeaders: []
+    initialDelaySeconds: 0
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 30
+    successThreshold: 1
+
   livenessProbe:
     enabled: false
     httpGet:
@@ -159,7 +184,7 @@ web:
   # env -- Non-secret env vars stored in the chart-managed ConfigMap.
   # Merged on top of the default envs (AWS_SDK_CONFIG_OPT_OUT, NEXT_TELEMETRY_DISABLED).
   # web.env:
-  #   NEXT_PUBLIC_API_BASE: https://api.example.com
+  #   INTERNAL_API_BASE: https://api.example.com
   env: {}
 
   # secretEnv -- Secret env vars stored in the chart-managed Secret.

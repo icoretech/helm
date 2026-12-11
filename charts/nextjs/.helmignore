@@ -20,3 +20,8 @@
 .idea/
 *.tmproj
 .vscode/
+AGENTS.md
+README.md.gotmpl
+/tests/
+/ci/
+/scripts/

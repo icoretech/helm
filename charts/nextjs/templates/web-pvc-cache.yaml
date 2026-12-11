@@ -1,4 +1,4 @@
-{{- if .Values.web.cachePersistentVolume.enabled }}
+{{- if and .Values.web.cachePersistentVolume.enabled (not .Values.web.cachePersistentVolume.existingClaim) }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -12,9 +12,13 @@ spec:
   resources:
     requests:
       storage: {{ .Values.web.cachePersistentVolume.size }}
-  storageClassName: {{ .Values.web.cachePersistentVolume.storageClass }}
-  volumeMode: {{ .Values.web.cachePersistentVolume.volumeMode }}
-  {{- if .Values.web.cachePersistentVolume.existingClaim }}
-  volumeName: {{ .Values.web.cachePersistentVolume.existingClaim }}
+  {{- with .Values.web.cachePersistentVolume.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.web.cachePersistentVolume.volumeMode }}
+  volumeMode: {{ . }}
+  {{- end }}
+  {{- with .Values.web.cachePersistentVolume.volumeName }}
+  volumeName: {{ . | quote }}
   {{- end }}
 {{- end }}

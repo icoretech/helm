@@ -75,66 +75,36 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 app.kubernetes.io/component: web
 {{- end -}}
 
-{{/*
-Create the name of the service account to use
-*/}}
-{{- define "app.serviceAccountName" -}}
-{{- if .Values.serviceAccount.create -}}
-{{ default (include "app.fullname" .) .Values.serviceAccount.name }}
-{{- else -}}
-{{ default "default" .Values.serviceAccount.name }}
+{{/* Validate combinations whose safety depends on multiple values. */}}
+{{- define "nextjs.validate" -}}
+{{- $web := .Values.web -}}
+{{- if and (not $web.service.enabled) (or $web.ingress.enabled $web.httpRoute.enabled) -}}
+{{- fail "nextjs: chart-managed routing requires web.service.enabled" -}}
+{{- end -}}
+{{- if and $web.hpa.enabled (or (lt (int $web.replicaCount) 1) (not (or $web.hpa.cpu $web.hpa.memory $web.hpa.requests))) -}}
+{{- fail "nextjs: HPA requires web.replicaCount >= 1 and at least one of cpu, memory or requests" -}}
+{{- end -}}
+{{- range $probe := list $web.startupProbe $web.livenessProbe -}}
+{{- if and $probe.enabled (ne (int $probe.successThreshold) 1) -}}
+{{- fail "nextjs: startup and liveness probes require successThreshold=1" -}}
 {{- end -}}
 {{- end -}}
-
-{{/*
-Return the appropriate apiVersion for PodDisruptionBudget kind of objects.
-*/}}
-{{- define "podDisruptionBudget.apiVersion" -}}
-{{- if .Capabilities.APIVersions.Has "policy/v1/PodDisruptionBudget" -}}
-{{- print "policy/v1" -}}
-{{- else -}}
-{{- if .Capabilities.APIVersions.Has "policy/v1beta1/PodDisruptionBudget" -}}
-{{- print "policy/v1beta1" -}}
-{{- else -}}
-{{- print "extensions/v1beta1" -}}
+{{- if and $web.hpa.enabled (lt (int $web.hpa.maxReplicas) (int $web.replicaCount)) -}}
+{{- fail "nextjs: web.hpa.maxReplicas must be at least web.replicaCount" -}}
+{{- end -}}
+{{- $pdb := $web.podDisruptionBudget -}}
+{{- if and $pdb.enabled (eq (ne $pdb.minAvailable nil) (ne $pdb.maxUnavailable nil)) -}}
+{{- fail "nextjs: set exactly one of minAvailable or maxUnavailable for an enabled podDisruptionBudget" -}}
+{{- end -}}
+{{- range $key := list "cachePersistentVolume" "dataVolume" -}}
+{{- $vol := index $web $key -}}
+{{- if $vol.enabled -}}
+{{- if and $vol.existingClaim $vol.volumeName -}}
+{{- fail (printf "nextjs: web.%s.existingClaim and volumeName are mutually exclusive" $key) -}}
+{{- end -}}
+{{- if and (not $vol.existingClaim) (or (gt (int $web.replicaCount) 1) (and $web.hpa.enabled (gt (int $web.hpa.maxReplicas) 1))) (not (has "ReadWriteMany" $vol.accessModes)) -}}
+{{- fail (printf "nextjs: web.%s needs ReadWriteMany for a chart-managed writable PVC with multiple replicas; this does not coordinate Next.js caches" $key) -}}
 {{- end -}}
 {{- end -}}
-{{- end -}}
-
-{{/*
-Return the target Kubernetes version
-*/}}
-{{- define "common.capabilities.kubeVersion" -}}
-{{- if .Values.global }}
-    {{- if .Values.global.kubeVersion }}
-    {{- .Values.global.kubeVersion -}}
-    {{- else }}
-    {{- default .Capabilities.KubeVersion.Version .Values.kubeVersion -}}
-    {{- end -}}
-{{- else }}
-{{- default .Capabilities.KubeVersion.Version .Values.kubeVersion -}}
-{{- end -}}
-{{- end -}}
-
-{{/*
-Return the appropriate apiVersion for ingress.
-*/}}
-{{- define "common.capabilities.ingress.apiVersion" -}}
-{{- if .Values.ingress -}}
-{{- if .Values.ingress.apiVersion -}}
-{{- .Values.ingress.apiVersion -}}
-{{- else if semverCompare "<1.14-0" (include "common.capabilities.kubeVersion" .) -}}
-{{- print "extensions/v1beta1" -}}
-{{- else if semverCompare "<1.19-0" (include "common.capabilities.kubeVersion" .) -}}
-{{- print "networking.k8s.io/v1beta1" -}}
-{{- else -}}
-{{- print "networking.k8s.io/v1" -}}
-{{- end }}
-{{- else if semverCompare "<1.14-0" (include "common.capabilities.kubeVersion" .) -}}
-{{- print "extensions/v1beta1" -}}
-{{- else if semverCompare "<1.19-0" (include "common.capabilities.kubeVersion" .) -}}
-{{- print "networking.k8s.io/v1beta1" -}}
-{{- else -}}
-{{- print "networking.k8s.io/v1" -}}
 {{- end -}}
 {{- end -}}

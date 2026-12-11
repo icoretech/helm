@@ -1,0 +1,49 @@
+web:
+  image: registry.example.com/team/site:test
+  containerPort: 3000
+  service:
+    port: 80
+    annotations:
+      example.com/service: web
+  startupProbe:
+    enabled: true
+  readinessProbe:
+    enabled: true
+    httpGet:
+      endpoint: /healthz
+      httpHeaders:
+        - name: X-Check
+          value: ready
+  replicaCount: 2
+  hpa:
+    enabled: true
+    maxReplicas: 4
+    cpu: 75
+    memory: 256Mi
+    requests: 20
+  resources:
+    requests:
+      cpu: 100m
+  podDisruptionBudget:
+    enabled: true
+    maxUnavailable: 0
+  dataVolume:
+    enabled: true
+    accessModes: [ReadWriteMany]
+  cachePersistentVolume:
+    enabled: true
+    existingClaim: test-cache
+  lifecycle:
+    preStop:
+      exec:
+        command: [sh, -c, 'sleep 2']
+  securityContext:
+    allowPrivilegeEscalation: false
+  podSecurityContext:
+    fsGroup: 1000
+  extraVolumes:
+    - name: tmp
+      emptyDir: {}
+  extraVolumeMounts:
+    - name: tmp
+      mountPath: /tmp

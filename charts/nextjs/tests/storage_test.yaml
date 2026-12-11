@@ -1,0 +1,56 @@
+suite: storage ownership
+values:
+  - ../ci/install-values.yaml
+templates:
+  - templates/web-deployment.yaml
+  - templates/web-pvc-cache.yaml
+  - templates/web-pvc-data.yaml
+  - templates/web-env-cm.yaml
+  - templates/web-env-secret.yaml
+tests:
+  - it: leaves cache local and creates no cache volume by default
+    template: templates/web-deployment.yaml
+    asserts:
+      - notExists: {path: spec.template.spec.volumes}
+      - notExists: {path: 'spec.template.spec.containers[0].volumeMounts'}
+  - it: mounts existing PVCs by claim name
+    template: templates/web-deployment.yaml
+    set:
+      web.cachePersistentVolume.enabled: true
+      web.cachePersistentVolume.existingClaim: user-cache
+      web.dataVolume.enabled: true
+      web.dataVolume.existingClaim: user-data
+    asserts:
+      - equal: {path: 'spec.template.spec.volumes[?(@.name=="next-cache")].persistentVolumeClaim.claimName', value: user-cache}
+      - equal: {path: 'spec.template.spec.volumes[?(@.name=="next-data")].persistentVolumeClaim.claimName', value: user-data}
+  - it: does not create a replacement claim for existing cache storage
+    template: templates/web-pvc-cache.yaml
+    set:
+      web.cachePersistentVolume.enabled: true
+      web.cachePersistentVolume.existingClaim: existing
+    asserts:
+      - hasDocuments: {count: 0}
+  - it: does not create a replacement claim for existing app data
+    template: templates/web-pvc-data.yaml
+    set:
+      web.dataVolume.enabled: true
+      web.dataVolume.existingClaim: existing
+    asserts:
+      - hasDocuments: {count: 0}
+  - it: preserves managed claim naming and explicit PV binding
+    template: templates/web-pvc-data.yaml
+    set:
+      web.dataVolume.enabled: true
+      web.dataVolume.volumeName: reserved-pv
+    asserts:
+      - equal: {path: metadata.name, value: RELEASE-NAME-nextjs-web-next-data}
+      - equal: {path: spec.volumeName, value: reserved-pv}
+      - notExists: {path: spec.storageClassName}
+  - it: rejects a managed single-node cache claim with autoscaling
+    template: templates/web-deployment.yaml
+    set:
+      web.cachePersistentVolume.enabled: true
+      web.hpa.enabled: true
+      web.hpa.cpu: 80
+    asserts:
+      - failedTemplate: {}

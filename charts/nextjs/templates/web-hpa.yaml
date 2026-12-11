@@ -1,4 +1,4 @@
-{{- if and (eq .Values.web.enabled true) (eq .Values.web.hpa.enabled true) }}
+{{- if .Values.web.hpa.enabled }}
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -26,13 +26,21 @@ spec:
     resource:
       name: memory
       target:
+        {{- if regexMatch "^[0-9]+$" (toString .Values.web.hpa.memory) }}
         type: Utilization
         averageUtilization: {{ .Values.web.hpa.memory }}
+        {{- else }}
+        type: AverageValue
+        averageValue: {{ .Values.web.hpa.memory | quote }}
+        {{- end }}
   {{- end }}
   {{- if .Values.web.hpa.requests }}
-  - type: Pod
-      pods:
-        metricName: http_requests
-        targetAverageValue: {{ .Values.web.hpa.requests }}
+  - type: Pods
+    pods:
+      metric:
+        name: http_requests
+      target:
+        type: AverageValue
+        averageValue: {{ .Values.web.hpa.requests | quote }}
   {{- end }}
 {{- end }}

@@ -1,0 +1,79 @@
+suite: server lifecycle and scaling
+values:
+  - server-dry-run-values.yaml
+templates:
+  - templates/web-deployment.yaml
+  - templates/web-hpa.yaml
+  - templates/web-pdb.yaml
+  - templates/web-service.yaml
+  - templates/web-env-cm.yaml
+  - templates/web-env-secret.yaml
+tests:
+  - it: lets the HPA own replicas and probes the application listener
+    template: templates/web-deployment.yaml
+    asserts:
+      - notExists: {path: spec.replicas}
+      - equal: {path: 'spec.template.spec.containers[0].ports[0].containerPort', value: 3000}
+      - equal: {path: 'spec.template.spec.containers[0].readinessProbe.httpGet.httpHeaders[0]', value: {name: X-Check, value: ready}}
+      - equal: {path: 'spec.template.spec.containers[0].startupProbe.httpGet.port', value: http}
+      - equal: {path: 'spec.template.spec.containers[0].lifecycle.preStop.exec.command[2]', value: 'sleep 2'}
+      - equal: {path: spec.template.spec.terminationGracePeriodSeconds, value: 30}
+      - equal: {path: spec.template.spec.securityContext.fsGroup, value: 1000}
+      - equal: {path: 'spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation', value: false}
+      - contains: {path: spec.template.spec.volumes, content: {name: tmp, emptyDir: {}}}
+      - contains: {path: 'spec.template.spec.containers[0].volumeMounts', content: {name: tmp, mountPath: /tmp}}
+  - it: preserves replica count without HPA and honors explicit zero rollout values
+    template: templates/web-deployment.yaml
+    set:
+      web.hpa.enabled: false
+      web.terminationGracePeriodSeconds: 0
+      web.updateStrategy.rollingUpdate.maxSurge: 0
+      web.updateStrategy.rollingUpdate.maxUnavailable: 1
+    asserts:
+      - equal: {path: spec.replicas, value: 2}
+      - equal: {path: spec.template.spec.terminationGracePeriodSeconds, value: 0}
+      - equal: {path: spec.strategy.rollingUpdate.maxSurge, value: 0}
+  - it: renders autoscaling/v2 targets for CPU, memory quantity and pod requests
+    template: templates/web-hpa.yaml
+    asserts:
+      - equal: {path: apiVersion, value: autoscaling/v2}
+      - equal: {path: spec.minReplicas, value: 2}
+      - equal: {path: 'spec.metrics[0].resource.target', value: {type: Utilization, averageUtilization: 75}}
+      - equal: {path: 'spec.metrics[1].resource.target', value: {type: AverageValue, averageValue: 256Mi}}
+      - equal: {path: 'spec.metrics[2]', value: {type: Pods, pods: {metric: {name: http_requests}, target: {type: AverageValue, averageValue: '20'}}}}
+  - it: preserves integer memory targets as utilization percentages
+    template: templates/web-hpa.yaml
+    set:
+      web.hpa.memory: 65
+    asserts:
+      - equal: {path: 'spec.metrics[1].resource.target', value: {type: Utilization, averageUtilization: 65}}
+  - it: renders a zero disruption budget on policy/v1
+    template: templates/web-pdb.yaml
+    asserts:
+      - equal: {path: apiVersion, value: policy/v1}
+      - equal: {path: spec.maxUnavailable, value: 0}
+      - notExists: {path: spec.minAvailable}
+  - it: exposes the configured service port independently of the pod port
+    template: templates/web-service.yaml
+    asserts:
+      - equal: {path: 'spec.ports[0].port', value: 80}
+      - equal: {path: 'spec.ports[0].targetPort', value: http}
+      - equal: {path: metadata.annotations, value: {example.com/service: web}}
+  - it: lets explicit environment values override defaults
+    template: templates/web-env-cm.yaml
+    set:
+      web.env.NEXT_TELEMETRY_DISABLED: '0'
+    asserts:
+      - equal: {path: data.NEXT_TELEMETRY_DISABLED, value: '0'}
+  - it: accepts multiple image pull secrets
+    template: templates/web-deployment.yaml
+    set:
+      web.imagePullSecrets: [{name: registry-a}, {name: registry-b}]
+    asserts:
+      - equal: {path: spec.template.spec.imagePullSecrets, value: [{name: registry-a}, {name: registry-b}]}
+  - it: still accepts a single pull secret name
+    template: templates/web-deployment.yaml
+    set:
+      web.imagePullSecrets: registry-a
+    asserts:
+      - equal: {path: spec.template.spec.imagePullSecrets, value: [{name: registry-a}]}

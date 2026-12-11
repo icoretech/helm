@@ -1,4 +1,4 @@
-{{- if .Values.web.dataVolume.enabled }}
+{{- if and .Values.web.dataVolume.enabled (not .Values.web.dataVolume.existingClaim) }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -12,9 +12,13 @@ spec:
   resources:
     requests:
       storage: {{ .Values.web.dataVolume.size }}
-  storageClassName: {{ .Values.web.dataVolume.storageClass }}
-  volumeMode: {{ .Values.web.dataVolume.volumeMode }}
-  {{- if .Values.web.dataVolume.existingClaim }}
-  volumeName: {{ .Values.web.dataVolume.existingClaim }}
+  {{- with .Values.web.dataVolume.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.web.dataVolume.volumeMode }}
+  volumeMode: {{ . }}
+  {{- end }}
+  {{- with .Values.web.dataVolume.volumeName }}
+  volumeName: {{ . | quote }}
   {{- end }}
 {{- end }}

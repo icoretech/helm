@@ -1,4 +1,8 @@
-# Values used by chart-testing (ct install) to ensure the chart can be installed.
-# The chart requires web.image; we use a harmless public image.
+# A real HTTP listener for ct install (the production chart has no default app).
 web:
-  image: nginx:latest
+  image: nginx:stable-alpine
+  containerPort: 80
+  readinessProbe:
+    enabled: true
+    httpGet:
+      endpoint: /
