@@ -14403,6 +14403,38 @@ entries:
     version: 1.0.0
   metamcp:
   - annotations:
+      artifacthub.io/deprecated: "true"
+      artifacthub.io/deprecationMessage: This chart is no longer maintained because
+        the upstream MetaMCP repository is archived. Avoid new deployments and plan
+        to migrate existing installations.
+      artifacthub.io/images: |
+        - name: metamcp
+          image: ghcr.io/metatool-ai/metamcp:2.4.22
+      artifacthub.io/license: MIT
+      artifacthub.io/signKey: |
+        fingerprint: D089525241C856C7D4A34A41DB4CF65A75647D87
+        url: https://icoretech.github.io/helm/pgp-public-key.asc
+    apiVersion: v2
+    appVersion: 2.4.22
+    created: "2026-12-11T00:35:35.016364474Z"
+    deprecated: true
+    description: MetaMCP aggregator Helm chart for Kubernetes
+    digest: 54a0832e18296ccab1a213c76b2679a89a2aed91e65bf6f191f67d199877c76d
+    home: https://github.com/icoretech/helm
+    icon: https://icoretech.github.io/helm/charts/metamcp/logo.png
+    keywords:
+    - mcp
+    - gateway
+    - aggregator
+    name: metamcp
+    sources:
+    - https://github.com/icoretech/helm/tree/main/charts/metamcp
+    - https://github.com/metatool-ai/metamcp
+    type: application
+    urls:
+    - https://github.com/icoretech/helm/releases/download/metamcp-0.4.1/metamcp-0.4.1.tgz
+    version: 0.4.1
+  - annotations:
       artifacthub.io/images: |
         - name: metamcp
           image: ghcr.io/metatool-ai/metamcp:2.4.22
@@ -30804,4 +30836,4 @@ entries:
     urls:
     - https://github.com/icoretech/helm/releases/download/tolgee-0.1.0/tolgee-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-10T23:58:20.809039596Z"
+generated: "2026-12-11T00:35:35.017556616Z"
