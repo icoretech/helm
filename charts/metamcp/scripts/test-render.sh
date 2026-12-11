@@ -6,7 +6,7 @@ CHART="$ROOT"
 OUT=$(mktemp)
 trap 'rm -f "$OUT"' EXIT
 
-helm template t "$CHART" -f "$ROOT/ci/prune-valid-values.yaml" >"$OUT"
+helm template t "$CHART" -f "$ROOT/ci/render/prune-valid-values.yaml" >"$OUT"
 
 if ! rg -q 'name: PRUNE' "$OUT"; then
   echo "expected provision job to receive PRUNE env when provision.prune=true" >&2
@@ -14,7 +14,7 @@ if ! rg -q 'name: PRUNE' "$OUT"; then
   exit 1
 fi
 
-helm template t "$CHART" -f "$ROOT/ci/headersfrom-values.yaml" >"$OUT"
+helm template t "$CHART" -f "$ROOT/ci/render/headersfrom-values.yaml" >"$OUT"
 
 if ! rg -q '"headersFrom":\[\{"secretRef":\{"name":"metamcp-remote-headers"\}\}\]' "$OUT"; then
   echo "expected provision.json to preserve headersFrom secret refs for remote servers" >&2
@@ -22,7 +22,7 @@ if ! rg -q '"headersFrom":\[\{"secretRef":\{"name":"metamcp-remote-headers"\}\}\
   exit 1
 fi
 
-helm template t "$CHART" -f "$ROOT/ci/urlfrom-values.yaml" >"$OUT"
+helm template t "$CHART" -f "$ROOT/ci/render/urlfrom-values.yaml" >"$OUT"
 
 if ! rg -q '"urlFrom":\[\{"secretRef":\{"name":"metamcp-remote-url"\}\}\]' "$OUT"; then
   echo "expected provision.json to preserve urlFrom secret refs for remote servers" >&2
@@ -142,7 +142,7 @@ fi
 
 # The image waits on POSTGRES_* itself; never mask a Secret's DATABASE_URL or
 # wait on a non-existent bundled Service in external mode.
-helm template t "$CHART" -f "$ROOT/ci/external-db-values.yaml" --show-only templates/deployment.yaml >"$OUT"
+helm template t "$CHART" -f "$ROOT/ci/render/external-db-values.yaml" --show-only templates/deployment.yaml >"$OUT"
 if rg -q 'wait-db|name: (DATABASE_URL|PGHOST|POSTGRES_HOST|PGPASSWORD)' "$OUT"; then
   echo 'unexpected bundled database wiring in external mode' >&2
   exit 1
@@ -151,7 +151,7 @@ rg -q '^        checksum/envfrom-secret-metamcp-external-db: "missing"$' "$OUT"
 rg -q 'name: metamcp-external-db' "$OUT"
 rg -q 'containerPort: 12008$' "$OUT"
 rg -q 'startupProbe:' "$OUT"
-helm template t "$CHART" -f "$ROOT/ci/external-db-values.yaml" --show-only templates/service.yaml >"$OUT"
+helm template t "$CHART" -f "$ROOT/ci/render/external-db-values.yaml" --show-only templates/service.yaml >"$OUT"
 rg -q 'port: 8080$' "$OUT"
 rg -q 'targetPort: http$' "$OUT"
 

@@ -18,11 +18,11 @@ run_expect_failure() {
   fi
 }
 
-run_expect_success "$ROOT/ci/prune-valid-values.yaml"
+run_expect_success "$ROOT/ci/render/prune-valid-values.yaml"
 run_expect_success "$ROOT/ci/namespace-server-active-values.yaml"
 run_expect_failure "$ROOT/ci/prune-invalid-run-on-upgrade.yaml"
 run_expect_failure "$ROOT/ci/prune-invalid-update-existing.yaml"
 run_expect_failure "$ROOT/ci/namespace-server-active-invalid.yaml"
 run_expect_failure "$ROOT/ci/ingress-rewrite-controller-invalid.yaml"
-run_expect_success "$ROOT/ci/external-db-values.yaml"
+run_expect_success "$ROOT/ci/render/external-db-values.yaml"
 run_expect_failure "$ROOT/ci/reserved-service-port-invalid.yaml"
