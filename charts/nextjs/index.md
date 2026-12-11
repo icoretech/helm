@@ -5,7 +5,7 @@ title: nextjs
 
 # Next.js on Kubernetes
 
-Deploy a **user-built Node.js application image**. Helm does not install or upgrade the `next` dependency, run `next build`, or configure a cache backend. Set `web.image` to the immutable image you built and tested. This chart targets a running server, not a static export.
+Set `web.image` to the container image for your Next.js application. Helm does not install or upgrade the `next` dependency, run `next build`, or configure a cache backend. This chart targets a running server, not a static export.
 
 ```yaml
 web:
@@ -26,7 +26,7 @@ Install the image with the values above:
 
 ```bash
 helm upgrade --install site oci://ghcr.io/icoretech/charts/nextjs \
-  --version 2.0.0 -f values.yaml
+  --version 2.0.1 -f values.yaml
 ```
 
 For `output: 'standalone'`, ship `.next/standalone`, `.next/static`, and `public` (if used), and start `node server.js`. The container port tells Kubernetes where to send traffic; it does not change the process's listener. `NEXT_PUBLIC_*` referenced by client code is inlined during **build**, not changed by installing a Helm ConfigMap. Keep secrets in existing Secrets via `web.extraEnvFrom`; roll the pods after rotating external references.
