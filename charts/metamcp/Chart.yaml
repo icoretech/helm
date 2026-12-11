@@ -2,17 +2,13 @@ apiVersion: v2
 name: metamcp
 description: MetaMCP aggregator Helm chart for Kubernetes
 type: application
-version: 0.4.0
+version: 0.4.1
 appVersion: "2.4.22"
 icon: https://icoretech.github.io/helm/charts/metamcp/logo.png
 keywords:
   - mcp
   - gateway
   - aggregator
-maintainers:
-  - name: masterkain
-    email: claudio@icorete.ch
-    url: https://github.com/masterkain
 home: https://github.com/icoretech/helm
 sources:
   - https://github.com/icoretech/helm/tree/main/charts/metamcp
@@ -25,3 +21,6 @@ annotations:
   artifacthub.io/images: |
     - name: metamcp
       image: ghcr.io/metatool-ai/metamcp:2.4.22
+  artifacthub.io/deprecated: "true"
+  artifacthub.io/deprecationMessage: "This chart is no longer maintained because the upstream MetaMCP repository is archived. Avoid new deployments and plan to migrate existing installations."
+deprecated: true

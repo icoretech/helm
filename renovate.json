@@ -251,14 +251,6 @@
       ]
     },
     {
-      "matchManagers": ["helm-values"],
-      "matchDatasources": ["docker"],
-      "matchFileNames": ["charts/metamcp/**"],
-      "matchPackageNames": ["postgres"],
-      "matchUpdateTypes": ["major"],
-      "enabled": false
-    },
-    {
       "matchManagers": ["github-actions"],
       "automerge": true,
       "platformAutomerge": true
@@ -286,11 +278,6 @@
       "matchUpdateTypes": ["major", "minor", "patch", "pin", "digest"],
       "automerge": true,
       "platformAutomerge": true
-    },
-    {
-      "matchManagers": ["custom.regex"],
-      "matchPackageNames": ["metatool-ai/metamcp"],
-      "groupName": "metamcp chart software updates"
     },
     {
       "matchManagers": ["custom.regex"],
@@ -344,6 +331,10 @@
       "matchUpdateTypes": ["major", "minor", "patch", "pin", "digest"],
       "automerge": true,
       "platformAutomerge": true
+    },
+    {
+      "matchFileNames": ["charts/metamcp/**"],
+      "enabled": false
     },
     {
       "matchPackageNames": ["inngest/inngest"],
