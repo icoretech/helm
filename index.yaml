@@ -21899,6 +21899,31 @@ entries:
         fingerprint: D089525241C856C7D4A34A41DB4CF65A75647D87
         url: https://icoretech.github.io/helm/pgp-public-key.asc
     apiVersion: v2
+    created: "2026-12-11T01:01:49.28652176Z"
+    description: Deploy a Next.js application on Kubernetes
+    digest: 06fc922dc2c9e40781a3c23c152479b9c96d9e62b84602007f7007fe257635fa
+    home: https://github.com/icoretech/helm
+    icon: https://icoretech.github.io/helm/charts/nextjs/logo.png
+    keywords:
+    - nextjs
+    kubeVersion: '>= 1.24.0-0'
+    maintainers:
+    - email: claudio@icorete.ch
+      name: masterkain
+      url: https://github.com/masterkain
+    name: nextjs
+    sources:
+    - https://github.com/icoretech/helm
+    type: application
+    urls:
+    - https://github.com/icoretech/helm/releases/download/nextjs-2.0.1/nextjs-2.0.1.tgz
+    version: 2.0.1
+  - annotations:
+      artifacthub.io/license: MIT
+      artifacthub.io/signKey: |
+        fingerprint: D089525241C856C7D4A34A41DB4CF65A75647D87
+        url: https://icoretech.github.io/helm/pgp-public-key.asc
+    apiVersion: v2
     appVersion: 1.0.0
     created: "2026-03-27T16:53:53.25668276Z"
     description: Generic Helm chart for Nextjs apps on Kubernetes
@@ -30836,4 +30861,4 @@ entries:
     urls:
     - https://github.com/icoretech/helm/releases/download/tolgee-0.1.0/tolgee-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-11T00:35:35.017556616Z"
+generated: "2026-12-11T01:01:49.28724267Z"
