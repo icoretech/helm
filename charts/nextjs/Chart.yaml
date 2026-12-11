@@ -1,8 +1,8 @@
 apiVersion: v2
 name: nextjs
-description: Deploy a user-built Next.js application on Kubernetes
+description: Deploy a Next.js application on Kubernetes
 type: application
-version: 2.0.0
+version: 2.0.1
 kubeVersion: ">= 1.24.0-0"
 icon: https://icoretech.github.io/helm/charts/nextjs/logo.png
 keywords:
