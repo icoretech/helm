@@ -5,6 +5,10 @@ title: metamcp
 
 # MetaMCP Helm Chart
 
+> DEPRECATION NOTICE
+>
+> The [upstream MetaMCP repository](https://github.com/metatool-ai/metamcp) is archived, and iCoreTech no longer maintains this chart. Avoid new deployments and plan to migrate existing installations.
+
 Deploys MetaMCP and a declarative provisioning system that:
 
 - Aggregates many MCP servers behind a single endpoint (namespace) for clients.
