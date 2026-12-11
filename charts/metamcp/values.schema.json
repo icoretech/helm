@@ -21,6 +21,13 @@
     }
   ],
   "properties": {
+    "service": {
+      "type": "object",
+      "properties": {
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535, "not": { "const": 12009 } }
+      }
+    },
+    "startupProbe": { "type": ["object", "null"] },
     "env": {
       "type": "object",
       "additionalProperties": { "type": "string" }

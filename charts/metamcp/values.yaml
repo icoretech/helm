@@ -32,6 +32,7 @@ securityContext: {}
 
 service:
   type: ClusterIP
+  # -- Public Service port for the frontend. The image listens on 12008; 12009 is reserved for the backend.
   port: 12008
 
 ingress:
@@ -67,6 +68,15 @@ gatewayAPI:
   # Map backend routes (/metamcp, /trpc, /api) to port 12009 by default
   mapBackendPaths: true
 
+# -- Allow database checks and migrations to finish before liveness checks begin. Set to null to disable.
+startupProbe:
+  httpGet:
+    path: /health
+    port: http
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 60
+
 resources: {}
 
 autoscaling:
@@ -93,7 +103,7 @@ extraEnvFrom: []
 #     name: my-extra-secret
 
 
-# Bundled Postgres for MetaMCP. Override env.DATABASE_URL to use an external DB.
+# Bundled PostgreSQL. Disable when supplying external connection settings via env, extraEnv or extraEnvFrom.
 postgres:
   enabled: true
   image: postgres:16
@@ -106,7 +116,8 @@ postgres:
     size: 1Gi
     storageClassName: ""
 
-# Note: there is no externalPostgres block; prefer setting env.DATABASE_URL if you need to point MetaMCP to an external database.
+# With an external database, set POSTGRES_HOST, POSTGRES_PORT and POSTGRES_USER for the image startup check,
+# plus DATABASE_URL for migrations and runtime connections. Use Secret refs for credentials.
 
 # Authentication settings for MetaMCP
 auth:

@@ -3,7 +3,8 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 CHART="$ROOT"
-OUT=/tmp/metamcp-render.yaml
+OUT=$(mktemp)
+trap 'rm -f "$OUT"' EXIT
 
 helm template t "$CHART" -f "$ROOT/ci/prune-valid-values.yaml" >"$OUT"
 
@@ -136,5 +137,38 @@ helm template t "$CHART" --api-versions traefik.io/v1alpha1/Middleware \
 
 if rg -F -q 'trpc-short-path-rewrite' "$OUT"; then
   echo "expected rewriteTrpcShortPath=false to suppress generated rewrite middleware" >&2
+  exit 1
+fi
+
+# The image waits on POSTGRES_* itself; never mask a Secret's DATABASE_URL or
+# wait on a non-existent bundled Service in external mode.
+helm template t "$CHART" -f "$ROOT/ci/external-db-values.yaml" --show-only templates/deployment.yaml >"$OUT"
+if rg -q 'wait-db|name: (DATABASE_URL|PGHOST|POSTGRES_HOST|PGPASSWORD)' "$OUT"; then
+  echo 'unexpected bundled database wiring in external mode' >&2
+  exit 1
+fi
+rg -q '^        checksum/envfrom-secret-metamcp-external-db: "missing"$' "$OUT"
+rg -q 'name: metamcp-external-db' "$OUT"
+rg -q 'containerPort: 12008$' "$OUT"
+rg -q 'startupProbe:' "$OUT"
+helm template t "$CHART" -f "$ROOT/ci/external-db-values.yaml" --show-only templates/service.yaml >"$OUT"
+rg -q 'port: 8080$' "$OUT"
+rg -q 'targetPort: http$' "$OUT"
+
+helm template t "$CHART" --show-only templates/deployment.yaml >"$OUT"
+rg -q 'name: wait-db' "$OUT"
+rg -q 'name: DATABASE_URL' "$OUT"
+helm template t "$CHART" --show-only templates/deployment.yaml \
+  --set 'extraEnv[0].name=DATABASE_URL,extraEnv[0].valueFrom.secretKeyRef.name=db,extraEnv[0].valueFrom.secretKeyRef.key=url' >"$OUT"
+if rg -q 'name: wait-db' "$OUT" || [[ $(grep -c 'name: DATABASE_URL' "$OUT") != 1 ]]; then
+  echo 'explicit DATABASE_URL should override bundled database wiring' >&2
+  exit 1
+fi
+
+helm template t "$CHART" --api-versions traefik.io/v1alpha1/Middleware --show-only templates/ingress.yaml --show-only templates/gatewayapi-httproute.yaml \
+  --set ingress.enabled=true,ingress.className=traefik,ingress.mapBackendPaths=false,gatewayAPI.enabled=true,gatewayAPI.mapBackendPaths=false \
+  --set 'gatewayAPI.hosts[0]=metamcp.example.com,gatewayAPI.parents[0].name=gateway' >"$OUT"
+if rg -q 'port: 12009|number: 12009|trpc-short-path-rewrite' "$OUT"; then
+  echo 'frontend-only routes must not forward to the backend port' >&2
   exit 1
 fi

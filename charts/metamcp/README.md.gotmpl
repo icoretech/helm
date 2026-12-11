@@ -9,9 +9,13 @@ Deploys MetaMCP and a declarative provisioning system that:
 
 In short: this chart both installs MetaMCP and can pre‑configure it (servers → namespaces → endpoints) from values.yaml. No manual clicking or ad‑hoc scripts required.
 
+## Upstream image
+
+The chart uses the official `ghcr.io/metatool-ai/metamcp` image. The [upstream repository](https://github.com/metatool-ai/metamcp) is archived; [2.4.22](https://github.com/metatool-ai/metamcp/releases/tag/v2.4.22) is its last published release. The upstream `2.5.x` Git tags do not have corresponding versioned images in that registry. This chart does not substitute a fork or a development build.
+
 ## Endpoints
 
-- Frontend (dashboard): `http://<service>:12008`
+- Frontend (dashboard): `http://<service>:12008` by default. Change `service.port` to expose a different port; the pod still listens on `12008`.
 - Backend (internal): `http://<service>:12009`
 - MCP endpoint examples after provisioning namespace `lab`:
   - SSE: `http://<service>:12008/metamcp/lab/sse`
@@ -26,19 +30,42 @@ MetaMCP's browser client calls `/trpc/<procedure>`, while the backend Express ro
 
 Set `ingress.rewriteTrpcShortPathController: nginx` or `traefik` when your IngressClass has a custom name. The explicit `traefik` mode is still gated on the `traefik.io/v1alpha1/Middleware` API so upgrades do not fail on clusters without that CRD. Set `ingress.rewriteTrpcShortPath: false` only when you provide equivalent ingress-controller rewrite behavior yourself. Set `ingress.localePrefixes` when localized backend paths such as `/de/trpc/...` should be routed and rewritten directly to the backend.
 
+Set `ingress.mapBackendPaths: false` or `gatewayAPI.mapBackendPaths: false` to send requests through the frontend instead of installing direct backend routes. The image's Next.js server proxies `/trpc/<procedure>` to `/trpc/frontend/<procedure>` itself. Frontend-only Ingress routing skips chart-generated tRPC rewrites to avoid rewriting the path twice.
+
 ## Install
 
 ```bash
 helm upgrade --install metamcp icoretech/metamcp \
   -n metamcp --create-namespace \
-  --set auth.betterAuthSecret=change-me \
+  --set-string auth.betterAuthSecret="${METAMCP_AUTH_SECRET:?set to your stable random secret}" \
   --set env.APP_URL=http://metamcp-metamcp.metamcp.svc.cluster.local:12008
 ```
 
 Notes
-- Internal Postgres is bundled and `DATABASE_URL` is auto‑injected. To point to an external DB, just override `env.DATABASE_URL`; there is no dedicated `externalPostgres` block.
-- Required: set `auth.betterAuthSecret`. Set `env.APP_URL` to the in‑cluster Service URL (or your public hostname) so cookies work correctly.
+- PostgreSQL is bundled by default. Set `postgres.enabled: false` for an external database (see below).
+- Supply a stable `BETTER_AUTH_SECRET` using `auth.betterAuthSecret` or an existing Secret via `extraEnv`/`extraEnvFrom`. Reuse it across upgrades. Set `env.APP_URL` to the public origin when users access the dashboard externally.
 - Pod rollouts on change: the chart annotates the MetaMCP Deployment with checksums of the base ConfigMap/Secret and every `extraEnvFrom` Secret/ConfigMap it references (looked up at render time). When those objects change and Helm/Flux reconciles, Pods restart to pick up new values.
+
+### External PostgreSQL and startup
+
+The [image entrypoint](https://github.com/metatool-ai/metamcp/blob/v2.4.22/docker-entrypoint.sh) first runs `pg_isready` using `POSTGRES_HOST`, `POSTGRES_PORT` and `POSTGRES_USER`. It then runs migrations using `DATABASE_URL`. Setting just the URL does **not** change the host it waits for. Point both at the same database. For example:
+
+```yaml
+postgres:
+  enabled: false
+env:
+  POSTGRES_HOST: db.example.com
+  POSTGRES_PORT: "5432"
+  POSTGRES_USER: metamcp
+extraEnv:
+  - name: DATABASE_URL
+    valueFrom:
+      secretKeyRef:
+        name: metamcp-db
+        key: connection-uri
+```
+
+Alternatively, put all four keys in a Secret referenced by `extraEnvFrom`. With bundled PostgreSQL disabled, the chart does not inject bundled credentials or a bundled-database init container. The default startup probe gives the image five minutes to check the database, run migrations, and start both listeners before liveness checks take over. Increase `startupProbe.failureThreshold` for slower upgrades.
 
 ## Provisioning model
 

@@ -13,5 +13,5 @@
    A Postgres instance is deployed as {{ include "metamcp.postgresFullname" . }}.
    The application receives DATABASE_URL and PG* envs pointing at the Service FQDN.
    {{- else }}
-   Postgres is disabled. Provide DATABASE_URL and related env via values.env/secretEnv.
+   Postgres is disabled. Supply DATABASE_URL plus POSTGRES_HOST, POSTGRES_PORT and POSTGRES_USER via env, extraEnv or extraEnvFrom.
    {{- end }}

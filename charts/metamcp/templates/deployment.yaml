@@ -21,20 +21,20 @@ spec:
         checksum/auth: {{ include (print $.Template.BasePath "/secret-auth.yaml") . | sha256sum }}
         {{- end }}
         {{- /* Auto checksums for extraEnvFrom refs (Secrets/ConfigMaps) */}}
-        {{- $ns := .Release.Namespace -}}
+        {{- $ns := .Release.Namespace }}
         {{- range $i, $src := (default (list) .Values.extraEnvFrom) }}
         {{- if and (kindIs "map" $src) (hasKey $src "secretRef") }}
-        {{- $n := (get $src.secretRef "name") -}}
+        {{- $n := (get $src.secretRef "name") }}
         {{- if $n }}
-        {{- $sec := (lookup "v1" "Secret" $ns $n) -}}
-        checksum/envfrom-secret-{{ $n }}: {{- if $sec -}}{{ (toYaml (default (dict) $sec.data)) | sha256sum }}{{- else -}}"missing"{{- end }}
+        {{- $sec := (lookup "v1" "Secret" $ns $n) }}
+        checksum/envfrom-secret-{{ $n }}: {{ if $sec }}{{ (toYaml (default (dict) $sec.data)) | sha256sum }}{{ else }}"missing"{{ end }}
         {{- end }}
         {{- end }}
         {{- if and (kindIs "map" $src) (hasKey $src "configMapRef") }}
-        {{- $n := (get $src.configMapRef "name") -}}
+        {{- $n := (get $src.configMapRef "name") }}
         {{- if $n }}
-        {{- $cm := (lookup "v1" "ConfigMap" $ns $n) -}}
-        checksum/envfrom-config-{{ $n }}: {{- if $cm -}}{{ (toYaml (default (dict) $cm.data)) | sha256sum }}{{- else -}}"missing"{{- end }}
+        {{- $cm := (lookup "v1" "ConfigMap" $ns $n) }}
+        checksum/envfrom-config-{{ $n }}: {{ if $cm }}{{ (toYaml (default (dict) $cm.data)) | sha256sum }}{{ else }}"missing"{{ end }}
         {{- end }}
         {{- end }}
         {{- end }}
@@ -51,8 +51,11 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- $hasDBURL := and (kindIs "map" .Values.env) (hasKey .Values.env "DATABASE_URL") }}
-      {{- if not $hasDBURL }}
+      {{- $useBundledDB := and .Values.postgres.enabled (not (hasKey (default dict .Values.env) "DATABASE_URL")) }}
+      {{- range .Values.extraEnv }}
+      {{- if eq .name "DATABASE_URL" }}{{- $useBundledDB = false }}{{- end }}
+      {{- end }}
+      {{- if $useBundledDB }}
       {{- /* only use init container when using internal postgres */}}
       initContainers:
         - name: wait-db
@@ -72,7 +75,7 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: http
-              containerPort: {{ .Values.service.port }}
+              containerPort: 12008
             - name: backend
               containerPort: 12009
           envFrom:
@@ -81,7 +84,6 @@ spec:
             {{- with .Values.extraEnvFrom }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
-          {{- $hasDBURL := and (kindIs "map" .Values.env) (hasKey .Values.env "DATABASE_URL") }}
           env:
             - name: APP_URL
               value: {{ include "metamcp.appurl" . | quote }}
@@ -92,7 +94,7 @@ spec:
                   name: {{ include "metamcp.fullname" . }}-auth
                   key: BETTER_AUTH_SECRET
             {{- end }}
-            {{- if not $hasDBURL }}
+            {{- if $useBundledDB }}
             {{- /* internal postgres environment variables */}}
             - name: DATABASE_URL
               value: {{ printf "postgresql://%s:%s@%s.%s.svc.cluster.local:5432/%s?sslmode=disable" (.Values.postgres.auth.username | toString) (.Values.postgres.auth.password | toString) (include "metamcp.postgresFullname" .) .Release.Namespace (.Values.postgres.auth.database | toString) | quote }}
@@ -123,6 +125,10 @@ spec:
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+          {{- with .Values.startupProbe }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           livenessProbe:
             httpGet:
               path: /health

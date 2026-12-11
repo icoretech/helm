@@ -1,0 +1,7 @@
+postgres:
+  enabled: false
+extraEnvFrom:
+  - secretRef:
+      name: metamcp-external-db
+service:
+  port: 8080

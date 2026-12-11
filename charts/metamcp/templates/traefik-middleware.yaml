@@ -1,7 +1,4 @@
-{{- $rewriteTrpc := true -}}
-{{- if hasKey .Values.ingress "rewriteTrpcShortPath" -}}
-{{- $rewriteTrpc = .Values.ingress.rewriteTrpcShortPath -}}
-{{- end -}}
+{{- $rewriteTrpc := and .Values.ingress.mapBackendPaths .Values.ingress.rewriteTrpcShortPath -}}
 {{- $rewriteController := default "auto" .Values.ingress.rewriteTrpcShortPathController -}}
 {{- $isTraefik := or (eq $rewriteController "traefik") (and (eq $rewriteController "auto") (eq (default "" .Values.ingress.className) "traefik")) -}}
 {{- $traefikMiddlewareAPIAvailable := .Capabilities.APIVersions.Has "traefik.io/v1alpha1/Middleware" -}}

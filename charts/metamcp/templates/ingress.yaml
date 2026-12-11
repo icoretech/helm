@@ -2,10 +2,7 @@
 {{- $fullName := include "metamcp.fullname" . -}}
 {{- $svcPort := .Values.service.port -}}
 {{- $ann := (default (dict) .Values.ingress.annotations) -}}
-{{- $rewriteTrpc := true -}}
-{{- if hasKey .Values.ingress "rewriteTrpcShortPath" -}}
-{{- $rewriteTrpc = .Values.ingress.rewriteTrpcShortPath -}}
-{{- end -}}
+{{- $rewriteTrpc := and .Values.ingress.mapBackendPaths .Values.ingress.rewriteTrpcShortPath -}}
 {{- $rewriteController := default "auto" .Values.ingress.rewriteTrpcShortPathController -}}
 {{- $isNginx := or (eq $rewriteController "nginx") (and (eq $rewriteController "auto") (eq (default "" .Values.ingress.className) "nginx")) -}}
 {{- $isTraefik := or (eq $rewriteController "traefik") (and (eq $rewriteController "auto") (eq (default "" .Values.ingress.className) "traefik")) -}}
@@ -60,7 +57,7 @@ spec:
                 port:
                   number: {{ default $svcPort .port }}
           {{- end }}
-          {{- if (default true $.Values.ingress.mapBackendPaths) }}
+          {{- if $.Values.ingress.mapBackendPaths }}
           # Map backend routes to port 12009 by default for out-of-the-box access
           - path: /metamcp/
             pathType: Prefix
