@@ -5,6 +5,54 @@ entries:
       artifacthub.io/category: monitoring-logging
       artifacthub.io/images: |
         - name: airbroke
+          image: ghcr.io/icoretech/airbroke:1.5.0
+      artifacthub.io/license: MIT
+      artifacthub.io/recommendations: |
+        - url: https://artifacthub.io/packages/helm/icoretech/pgbouncer
+      artifacthub.io/screenshots: |
+        - title: Projects
+          url: https://raw.githubusercontent.com/icoretech/airbroke/main/public/screenshot.png
+        - title: Toolbox
+          url: https://raw.githubusercontent.com/icoretech/airbroke/main/public/screenshot2.png
+      artifacthub.io/signKey: |
+        fingerprint: D089525241C856C7D4A34A41DB4CF65A75647D87
+        url: https://icoretech.github.io/helm/pgp-public-key.asc
+    apiVersion: v2
+    appVersion: 1.5.0
+    created: "2026-12-24T07:56:23.960405957Z"
+    dependencies:
+    - condition: pgbouncer.enabled
+      name: pgbouncer
+      repository: oci://ghcr.io/icoretech/charts
+      version: 4.1.5
+    description: Airbroke Helm chart for Kubernetes
+    digest: fd33998b852354b0b8eb27629c01ba70af0be5a5fc62a380f0c525b2eb370edd
+    home: https://github.com/icoretech/airbroke
+    icon: https://icoretech.github.io/helm/charts/airbroke/logo.png
+    keywords:
+    - open
+    - source
+    - error
+    - catcher
+    - exception
+    - monitoring
+    - tracker
+    maintainers:
+    - email: claudio@icorete.ch
+      name: masterkain
+      url: https://github.com/masterkain
+    name: airbroke
+    sources:
+    - https://github.com/icoretech/airbroke
+    - https://github.com/icoretech/helm/tree/main/charts/airbroke
+    type: application
+    urls:
+    - https://github.com/icoretech/helm/releases/download/airbroke-2.5.0/airbroke-2.5.0.tgz
+    version: 2.5.0
+  - annotations:
+      artifacthub.io/category: monitoring-logging
+      artifacthub.io/images: |
+        - name: airbroke
           image: ghcr.io/icoretech/airbroke:1.4.15
       artifacthub.io/license: MIT
       artifacthub.io/recommendations: |
@@ -32421,4 +32469,4 @@ entries:
     urls:
     - https://github.com/icoretech/helm/releases/download/tolgee-0.1.0/tolgee-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-24T00:14:25.458108297Z"
+generated: "2026-12-24T07:56:23.96200456Z"
